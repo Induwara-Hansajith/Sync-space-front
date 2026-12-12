@@ -145,8 +145,8 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
   };
 
   return (
-    <aside className="flex h-full min-h-0 w-full flex-col border-l border-white/[0.08] bg-discordDark">
-      <header className="flex h-12 shrink-0 items-center justify-between border-b border-white/[0.06] px-4">
+    <aside className="flex h-full min-h-0 w-full flex-col border-l border-discordHairline bg-discordDark">
+      <header className="flex h-12 shrink-0 items-center justify-between border-b border-discordHairline px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-400/15 text-indigo-300">
             <Sparkles className="h-4 w-4" />
@@ -161,7 +161,7 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
         </button>
       </header>
 
-      <div className="border-b border-white/[0.06] px-4 py-3">
+      <div className="border-b border-discordHairline px-4 py-3">
         <div className="flex items-start gap-2.5">
           <FileText className="mt-0.5 h-4 w-4 shrink-0 text-indigo-300" />
           <div className="min-w-0">
@@ -173,7 +173,7 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
         </div>
       </div>
 
-      <div className="grid shrink-0 grid-cols-2 gap-2 border-b border-white/[0.06] p-3">
+      <div className="grid shrink-0 grid-cols-2 gap-2 border-b border-discordHairline p-3">
         {QUICK_ACTIONS.map((action) => {
           const Icon = action.icon;
           return (
@@ -182,7 +182,7 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
               type="button"
               onClick={() => void runQuickAction(action.id)}
               disabled={!activeNote || isLoading}
-              className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-2.5 text-left transition duration-150 hover:border-indigo-300/25 hover:bg-indigo-300/[0.06] disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-xl border border-discordHairline bg-white/[0.025] p-2.5 text-left transition duration-150 hover:border-discordHover/50 hover:bg-discordHover/10 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-200">
                 {activeAction === action.id ? <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-300" /> : <Icon className="h-3.5 w-3.5 text-indigo-300" />}
@@ -201,7 +201,7 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
             className={`rounded-xl border p-3 ${
               message.sender === 'USER'
                 ? 'ml-5 border-indigo-300/15 bg-indigo-300/[0.07]'
-                : 'mr-1 border-white/[0.08] bg-discordMid'
+                : 'mr-1 border-discordHairline bg-discordMid'
             }`}
           >
             <div className="mb-2 flex items-center justify-between">
@@ -213,9 +213,9 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
             </div>
             <div className="whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-300">{message.content}</div>
             {message.sender === 'AI' && (
-              <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2">
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-discordHairline pt-2">
                 <button type="button" onClick={() => void handleCopy(message)} title="Copy response" className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] text-slate-500 transition hover:bg-white/[0.06] hover:text-slate-200">
-                  {copiedId === message.id ? <Check className="h-3 w-3 text-emerald-300" /> : <Copy className="h-3 w-3" />}
+                  {copiedId === message.id ? <Check className="h-3 w-3 text-discordBlurple" /> : <Copy className="h-3 w-3" />}
                   {copiedId === message.id ? 'Copied' : 'Copy'}
                 </button>
                 {message.isActionOutput && (
@@ -233,7 +233,7 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
           </article>
         ))}
         {isLoading && (
-          <div className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.025] p-3 text-xs text-slate-500" role="status">
+          <div className="flex items-center gap-2 rounded-xl border border-discordHairline bg-white/[0.025] p-3 text-xs text-slate-500" role="status">
             <Loader2 className="h-4 w-4 animate-spin text-indigo-300" />
             Thinking about your workspace…
           </div>
@@ -241,7 +241,7 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
         <div ref={messagesEndRef} />
       </div>
 
-      <form onSubmit={handleAskQuestion} className="shrink-0 border-t border-white/[0.06] p-3">
+      <form onSubmit={handleAskQuestion} className="shrink-0 border-t border-discordHairline p-3">
         <div className="flex items-center gap-2 rounded-xl border border-white/[0.1] bg-discordBlack px-3 py-1.5 focus-within:border-indigo-300/50">
           <input
             value={inputQuestion}

@@ -404,7 +404,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
 
       {/* Read-Only Notice when editing is restricted */}
       {!canEdit && (
-        <div className="flex items-center gap-2 px-3 py-2 rounded bg-discordMid border border-discordHover text-xs text-discordMuted">
+        <div className="flex items-center gap-2 px-3 py-2 rounded bg-discordMid border border-discordHairline text-xs text-discordMuted">
           <Lock className="w-4 h-4 text-amber-400 shrink-0" />
           <span>
             You have <strong className="text-white">{permissions.label}</strong> permissions on this note ({permissions.description}). Editing blocks is locked.
@@ -424,11 +424,11 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
               event.preventDefault();
               if (draggingBlockId) moveBlockToIndex(draggingBlockId, index);
             }}
-            className={`group relative rounded-lg border border-transparent p-2.5 transition-colors hover:border-discordHover/60 hover:bg-discordMid/30 ${draggingBlockId === block.id ? 'opacity-40' : ''}`}
+            className={`group relative rounded-lg border border-transparent p-2.5 transition-colors hover:border-discordHover/40 hover:bg-discordHover/[0.08] ${draggingBlockId === block.id ? 'opacity-40' : ''}`}
           >
             {/* Block Action Controls (Drag, Reorder, Delete, Insert Below) */}
             {canEdit && (
-              <div className="absolute right-2 -top-3.5 hidden group-hover:flex items-center gap-1 bg-discordDark border border-discordHover rounded-md px-1 py-0.5 shadow-md z-10">
+              <div className="absolute right-2 -top-3.5 hidden group-hover:flex items-center gap-1 bg-discordDark border border-discordHairline rounded-md px-1 py-0.5 shadow-md z-10">
                 {/* Insert Below Menu Toggle */}
                 <div className="relative">
                   <button
@@ -445,7 +445,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
 
                   {/* Dropdown Menu for + Below */}
                   {activeMenuBlockId === block.id && (
-                    <div className="absolute left-0 mt-1 w-44 bg-discordDark border border-discordHover rounded-md shadow-2xl py-1 z-30 animate-fadeIn">
+                    <div className="absolute left-0 mt-1 w-44 bg-discordDark border border-discordHairline rounded-md shadow-2xl py-1 z-30 animate-fadeIn">
                       <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-discordMuted">
                         Insert Below:
                       </div>
@@ -495,7 +495,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
                   )}
                 </div>
 
-                <div className="w-[1px] h-3 bg-discordHover" />
+                <div className="w-[1px] h-3 bg-discordHairline" />
 
                 <button
                   type="button"
@@ -532,7 +532,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
                   <ArrowDown className="w-3 h-3" />
                 </button>
 
-                <div className="w-[1px] h-3 bg-discordHover" />
+                <div className="w-[1px] h-3 bg-discordHairline" />
 
                 <button
                   type="button"
@@ -614,7 +614,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
                   disabled={!canEdit}
                   checked={!!block.metadata?.checked}
                   onChange={(e) => updateBlockMetadata(block.id, { checked: e.target.checked })}
-                  className="mt-1 w-4 h-4 rounded border-discordHover bg-discordDark text-discordBlurple focus:ring-discordBlurple cursor-pointer disabled:cursor-default"
+                  className="mt-1 w-4 h-4 rounded border-discordHairline bg-discordDark text-discordBlurple focus:ring-discordBlurple cursor-pointer disabled:cursor-default"
                 />
                 <input
                   type="text"
@@ -633,8 +633,8 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
 
             {/* 4. CODE */}
             {block.type === 'CODE' && (
-              <div className="rounded-lg overflow-hidden border border-discordHover bg-discordDark shadow-inner">
-                <div className="px-3 py-1.5 bg-discordDark/90 border-b border-discordHover/60 flex items-center justify-between text-xs text-discordMuted">
+              <div className="rounded-lg overflow-hidden border border-discordHairline bg-discordDark shadow-inner">
+                <div className="px-3 py-1.5 bg-discordDark/90 border-b border-discordHairline flex items-center justify-between text-xs text-discordMuted">
                   <div className="flex items-center gap-2">
                     <Code2 className="w-3.5 h-3.5 text-discordYellow" />
                     {canEdit ? (
@@ -682,7 +682,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
                     onChange={(e) => updateBlockContent(block.id, e.target.value)}
                     aria-label={`${block.metadata?.language || 'Code'} code`}
                     spellCheck={false}
-                    className={`relative z-10 w-full resize-none overflow-hidden rounded-b-lg bg-transparent p-3 font-mono text-xs leading-relaxed outline-none ${canEdit ? 'text-transparent caret-emerald-300 selection:bg-indigo-400/30' : 'text-transparent'}`}
+                    className={`relative z-10 w-full resize-none overflow-hidden rounded-b-lg bg-transparent p-3 font-mono text-xs leading-relaxed outline-none ${canEdit ? 'text-transparent caret-discordYellow selection:bg-discordBlurple/30' : 'text-transparent'}`}
                   />
                 </div>
               </div>
@@ -864,10 +864,10 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
             <img
               src={lightboxImage.url}
               alt="Zoomed preview"
-              className="max-h-[80vh] w-auto rounded-lg shadow-2xl border border-discordHover object-contain"
+              className="max-h-[80vh] w-auto rounded-lg shadow-2xl border border-discordHairline object-contain"
             />
             {lightboxImage.caption && (
-              <div className="mt-3 px-4 py-1.5 rounded-full bg-discordDark/90 border border-discordHover text-xs text-discordText">
+              <div className="mt-3 px-4 py-1.5 rounded-full bg-discordDark/90 border border-discordHairline text-xs text-discordText">
                 {lightboxImage.caption}
               </div>
             )}
@@ -876,7 +876,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
       )}
 
       {/* Collapsible Comments Section */}
-      <div className="mt-8 pt-6 border-t border-discordHover/70">
+      <div className="mt-8 pt-6 border-t border-discordHairline">
         <button
           type="button"
           onClick={() => setIsCommentsOpen(!isCommentsOpen)}
@@ -908,7 +908,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
                 {comments.map((comment) => (
                   <div
                     key={comment.id}
-                    className="p-3 rounded-lg bg-discordDark border border-discordHover flex items-start justify-between gap-3"
+                    className="p-3 rounded-lg bg-discordDark border border-discordHairline flex items-start justify-between gap-3"
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
                       <div
@@ -971,7 +971,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
                 </button>
               </form>
             ) : (
-              <div className="p-2.5 rounded bg-discordDark/60 border border-discordHover text-xs text-discordMuted flex items-center gap-2">
+              <div className="p-2.5 rounded bg-discordDark/60 border border-discordHairline text-xs text-discordMuted flex items-center gap-2">
                 <Lock className="w-3.5 h-3.5 text-zinc-500" />
                 <span>Commenting is disabled for {permissions.label} role.</span>
               </div>

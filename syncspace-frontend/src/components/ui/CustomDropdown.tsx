@@ -83,7 +83,7 @@ export function CustomDropdown<T extends string>({
         <div
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute right-0 top-full z-[70] mt-2 max-h-72 min-w-52 overflow-y-auto rounded-xl border border-white/10 bg-discordMid/95 p-1.5 shadow-2xl shadow-black/50 backdrop-blur-xl animate-[menuIn_150ms_cubic-bezier(0.16,1,0.3,1)]"
+          className="absolute right-0 top-full z-[70] mt-2 max-h-72 min-w-52 overflow-y-auto rounded-xl border border-discordHairline bg-discordMid/95 p-1.5 shadow-2xl shadow-black/50 backdrop-blur-xl animate-[menuIn_150ms_cubic-bezier(0.16,1,0.3,1)]"
         >
           {options.map((option, index) => (
             <button

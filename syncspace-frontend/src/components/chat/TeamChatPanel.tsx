@@ -133,7 +133,7 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser, chann
   return (
     <aside className="flex h-full min-h-0 w-full flex-col bg-discordBlack">
       {/* Top Channel Header */}
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-white/[0.08] bg-discordOled px-5">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-discordHairline bg-discordOled px-5">
         <div className="flex items-center gap-2 min-w-0">
           <Hash className="h-4 w-4 shrink-0 text-indigo-300" />
           <div className="min-w-0">
@@ -146,10 +146,10 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser, chann
         <div className="flex items-center gap-1.5 shrink-0">
           {wsStatus === 'CONNECTED' ? (
             <div
-              className="flex items-center gap-1.5 rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-2 py-1 font-mono text-[10px] text-emerald-200"
+              className="flex items-center gap-1.5 rounded-full border border-discordBlurple/30 bg-discordBlurple/[0.08] px-2 py-1 font-mono text-[10px] text-discordText"
               title="Connected to Chat-Service STOMP Broker via Gateway"
             >
-              <Wifi className="w-3 h-3 text-discordGreen animate-pulse" />
+              <Wifi className="w-3 h-3 text-discordBlurple animate-pulse" />
               <span>STOMP Live</span>
             </div>
           ) : (
@@ -204,7 +204,7 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser, chann
                 key={msg.id || index}
                 className="rounded-lg p-3.5 bg-discordDark/90 border border-discordBlurple/40 shadow-md animate-fadeIn"
               >
-                <div className="flex items-center justify-between mb-2 pb-1.5 border-b border-discordHover/50">
+                <div className="flex items-center justify-between mb-2 pb-1.5 border-b border-discordHairline">
                   <div className="flex items-center gap-2">
                     <div className="w-7 h-7 rounded-lg overflow-hidden border border-discordBlurple/50 shadow flex items-center justify-center">
                       <img src="/logo.jpg" alt="SyncBot Logo" className="w-full h-full object-cover" />
@@ -290,7 +290,7 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser, chann
       </div>
 
       {/* Message Input Box */}
-      <div className="shrink-0 border-t border-white/[0.08] bg-discordOled p-4">
+      <div className="shrink-0 border-t border-discordHairline bg-discordOled p-4">
         <form onSubmit={handleSendMessage} className="space-y-2">
           <div className="relative flex items-center rounded-xl border border-white/[0.1] bg-discordBlack focus-within:border-indigo-300/50">
             <button

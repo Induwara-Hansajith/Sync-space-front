@@ -117,7 +117,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
         </div>
 
         {error && (
-          <div role="alert" className="mb-4 rounded border border-discordRed/40 bg-discordRed/10 px-3 py-2 text-sm text-red-300">
+          <div role="alert" className="mb-4 rounded border border-discordRed/30 bg-discordRed/10 px-3 py-2 text-sm text-discordText">
             {error}
           </div>
         )}
@@ -129,7 +129,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
 
         {step === 'credentials' ? (
           <>
-            <div className="flex rounded-md bg-discordDark p-1 mb-5 border border-discordHover/50">
+            <div className="flex rounded-md bg-discordDark p-1 mb-5 border border-discordHairline">
               <button
                 type="button"
                 onClick={() => { setIsRegister(false); setError(''); setNotice(''); }}
@@ -161,7 +161,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     placeholder="name@example.com"
-                    className="w-full bg-discordDark border border-discordHover focus:border-discordBlurple focus:ring-1 focus:ring-discordBlurple rounded px-9 py-2 text-sm text-white placeholder-discordMuted/60 outline-none transition"
+                    className="w-full bg-discordDark border border-discordHairline focus:border-discordBlurple focus:ring-1 focus:ring-discordBlurple rounded px-9 py-2 text-sm text-discordText placeholder-discordMuted/60 outline-none transition"
                   />
                 </div>
               </div>
@@ -181,7 +181,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder={isRegister ? 'At least 12 characters' : 'Your password'}
-                    className="w-full bg-discordDark border border-discordHover focus:border-discordBlurple focus:ring-1 focus:ring-discordBlurple rounded pl-9 pr-10 py-2 text-sm text-white placeholder-discordMuted/60 outline-none transition"
+                    className="w-full bg-discordDark border border-discordHairline focus:border-discordBlurple focus:ring-1 focus:ring-discordBlurple rounded pl-9 pr-10 py-2 text-sm text-discordText placeholder-discordMuted/60 outline-none transition"
                   />
                   <button
                     type="button"
@@ -210,7 +210,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
                       value={displayName}
                       onChange={(event) => setDisplayName(event.target.value)}
                       placeholder="How should we call you?"
-                      className="w-full bg-discordDark border border-discordHover focus:border-discordBlurple focus:ring-1 focus:ring-discordBlurple rounded px-9 py-2 text-sm text-white placeholder-discordMuted/60 outline-none transition"
+                      className="w-full bg-discordDark border border-discordHairline focus:border-discordBlurple focus:ring-1 focus:ring-discordBlurple rounded px-9 py-2 text-sm text-discordText placeholder-discordMuted/60 outline-none transition"
                     />
                   </div>
                 </div>
@@ -242,7 +242,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
                 value={code}
                 onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
                 placeholder="000000"
-                className="w-full bg-discordDark border border-discordHover focus:border-discordBlurple focus:ring-1 focus:ring-discordBlurple rounded px-3 py-3 text-center text-xl tracking-[0.5em] font-mono text-white placeholder-discordMuted/60 outline-none transition"
+                className="w-full bg-discordDark border border-discordHairline focus:border-discordBlurple focus:ring-1 focus:ring-discordBlurple rounded px-3 py-3 text-center text-xl tracking-[0.5em] font-mono text-discordText placeholder-discordMuted/60 outline-none transition"
               />
             </div>
             <button

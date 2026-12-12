@@ -622,7 +622,7 @@ export const App: React.FC = () => {
               onOpenWorkspaceManager={() => setIsWorkspaceManagerOpen(true)}
             />
         ) : (
-          <aside className="flex h-full w-[256px] flex-col border-r border-white/[0.08] bg-discordDark p-4">
+          <aside className="flex h-full w-[256px] flex-col border-r border-discordHairline bg-discordDark p-4">
             <p className="text-sm font-semibold text-slate-200">No workspace selected</p>
             <p className="mt-2 text-xs leading-relaxed text-slate-500">Create a workspace or join one with an invite to get started.</p>
             <button type="button" onClick={() => setIsWorkspaceManagerOpen(true)} className="mt-4 rounded-lg bg-indigo-500 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-400">Create or join</button>
@@ -634,7 +634,7 @@ export const App: React.FC = () => {
         className={`workspace-stage relative grid h-full min-h-0 min-w-0 overflow-hidden ${isAiOpen ? 'workspace-ai-open' : ''}`}
         style={{ gridTemplateColumns: `minmax(0, 1fr) ${isAiOpen ? '350px' : '0px'}` }}
       >
-        <header className="col-span-full flex h-12 min-w-0 items-center justify-between gap-3 border-b border-white/[0.09] bg-discordOled px-3 sm:px-5">
+        <header className="col-span-full flex h-12 min-w-0 items-center justify-between gap-3 border-b border-discordHairline bg-discordOled px-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-2 text-xs">
             <button type="button" onClick={() => setIsMobileNavOpen(true)} aria-label="Open channel navigation" className="mr-1 rounded-md p-1 text-slate-400 hover:bg-white/[0.06] hover:text-white min-[721px]:hidden">
               <Menu className="h-4 w-4" />
@@ -646,7 +646,7 @@ export const App: React.FC = () => {
             <ChevronRight className="hidden h-3 w-3 shrink-0 text-slate-700 md:block" />
             <span className="min-w-0 truncate font-semibold text-slate-100">{activeChannel?.name || (isChannelsLoading ? 'Loading channels…' : 'No channel selected')}</span>
             {activeChannel && activeChannel.type !== 'TEXT' && (
-              <div className="ml-1 flex items-center rounded-md border border-white/[0.07] bg-white/[0.025] p-0.5">
+              <div className="ml-1 flex items-center rounded-md border border-discordHairline bg-white/[0.025] p-0.5">
                 <button type="button" title="Open note" onClick={() => setActiveStage('NOTE')} className={`rounded px-2 py-1 text-[10px] ${activeStage === 'NOTE' ? 'bg-white/[0.08] text-white' : 'text-slate-500 hover:text-slate-300'}`}><BookOpen className="mr-1 inline h-3 w-3" /><span className="hidden sm:inline">Note</span></button>
                 <button type="button" title="Open channel chat" onClick={() => setActiveStage('CHAT')} className={`rounded px-2 py-1 text-[10px] ${activeStage === 'CHAT' ? 'bg-white/[0.08] text-white' : 'text-slate-500 hover:text-slate-300'}`}><MessageSquare className="mr-1 inline h-3 w-3" /><span className="hidden sm:inline">Chat</span></button>
               </div>
@@ -654,11 +654,11 @@ export const App: React.FC = () => {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <div title={isBackendLive === true ? 'API Gateway connected' : isBackendLive === false ? 'API Gateway unavailable' : 'Waiting for API response'} className={`hidden items-center gap-1 rounded-full border px-2 py-1 font-mono text-[9px] sm:flex ${isBackendLive === true ? 'border-emerald-300/15 bg-emerald-300/[0.05] text-emerald-200' : isBackendLive === false ? 'border-rose-300/15 bg-rose-300/[0.05] text-rose-200' : 'border-white/[0.08] bg-white/[0.025] text-slate-500'}`}>
+            <div title={isBackendLive === true ? 'API Gateway connected' : isBackendLive === false ? 'API Gateway unavailable' : 'Waiting for API response'} className={`hidden items-center gap-1 rounded-full border px-2 py-1 font-mono text-[9px] sm:flex ${isBackendLive === true ? 'border-discordBlurple/30 bg-discordBlurple/[0.08] text-discordText' : isBackendLive === false ? 'border-discordRed/30 bg-discordRed/[0.08] text-discordText' : 'border-discordHairline bg-white/[0.025] text-slate-400'}`}>
               <ServerIcon className="h-3 w-3" />
               Gateway {isBackendLive === true ? 'Live' : isBackendLive === false ? isMockMode ? 'Mock' : 'Offline' : '…'}
             </div>
-            <div title={`Chat transport: ${wsStatus.toLowerCase()}`} className={`hidden items-center gap-1 rounded-full border px-2 py-1 font-mono text-[9px] lg:flex ${wsStatus === 'CONNECTED' ? 'border-emerald-300/15 bg-emerald-300/[0.05] text-emerald-200' : wsStatus === 'ERROR' ? 'border-rose-300/20 bg-rose-300/[0.06] text-rose-100' : 'border-amber-300/20 bg-amber-300/[0.05] text-amber-100'}`}>
+            <div title={`Chat transport: ${wsStatus.toLowerCase()}`} className={`hidden items-center gap-1 rounded-full border px-2 py-1 font-mono text-[9px] lg:flex ${wsStatus === 'CONNECTED' ? 'border-discordBlurple/30 bg-discordBlurple/[0.08] text-discordText' : wsStatus === 'ERROR' ? 'border-discordRed/30 bg-discordRed/[0.08] text-discordText' : 'border-discordYellow/30 bg-discordYellow/[0.08] text-discordText'}`}>
               {wsStatus === 'CONNECTED' ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
               STOMP {wsStatus === 'CONNECTED' ? 'Live' : wsStatus === 'CONNECTING' ? 'Reconnecting' : wsStatus === 'ERROR' ? 'Unavailable' : 'Offline'}
             </div>
@@ -679,7 +679,7 @@ export const App: React.FC = () => {
                   className="hidden sm:block"
                 />
                 {canManageNote && (
-                  <button type="button" onClick={() => setIsRoleModalOpen(true)} title="Share and manage permissions" className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300/20 bg-indigo-300/[0.08] px-2.5 py-1.5 text-[10px] font-semibold text-indigo-100 transition hover:bg-indigo-300/[0.14]">
+                  <button type="button" onClick={() => setIsRoleModalOpen(true)} title="Share and manage permissions" className="inline-flex items-center gap-1.5 rounded-lg border border-discordActive/60 bg-discordActive/30 px-2.5 py-1.5 text-[10px] font-semibold text-discordText transition hover:bg-discordActive/50">
                     <Share2 className="h-3.5 w-3.5" /><span className="hidden md:inline">Share</span>
                   </button>
                 )}
@@ -690,7 +690,7 @@ export const App: React.FC = () => {
                 )}
               </>
             )}
-            <button type="button" onClick={() => setIsAiOpen((open) => !open)} title="Toggle AI assistant (Ctrl/Cmd + I)" aria-label={isAiOpen ? 'Close AI assistant' : 'Open AI assistant'} className={`rounded-lg p-1.5 transition ${isAiOpen ? 'bg-indigo-300/10 text-indigo-200' : 'text-slate-500 hover:bg-white/[0.06] hover:text-slate-200'}`}>
+            <button type="button" onClick={() => setIsAiOpen((open) => !open)} title="Toggle AI assistant (Ctrl/Cmd + I)" aria-label={isAiOpen ? 'Close AI assistant' : 'Open AI assistant'} className={`rounded-lg p-1.5 transition ${isAiOpen ? 'bg-discordActive/45 text-discordText' : 'text-slate-500 hover:bg-discordHover/20 hover:text-slate-200'}`}>
               {isAiOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
             </button>
           </div>
@@ -787,7 +787,7 @@ export const App: React.FC = () => {
                   onSelect={handleSelectWorkspace}
                   onOpenWorkspaceManager={() => setIsWorkspaceManagerOpen(true)}
                 />
-                <aside className="flex h-full w-[256px] flex-col border-r border-white/[0.08] bg-discordDark p-4">
+                <aside className="flex h-full w-[256px] flex-col border-r border-discordHairline bg-discordDark p-4">
                   <p className="text-sm font-semibold text-slate-200">No workspace selected</p>
                   <button type="button" onClick={() => setIsWorkspaceManagerOpen(true)} className="mt-4 rounded-lg bg-indigo-500 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-400">Create or join</button>
                 </aside>
@@ -798,7 +798,7 @@ export const App: React.FC = () => {
       )}
 
       {toastMessage && (
-        <div role="status" aria-live="polite" className="fixed bottom-5 left-1/2 z-[120] -translate-x-1/2 rounded-xl border border-white/10 bg-discordMid/95 px-4 py-2.5 text-xs text-slate-100 shadow-2xl backdrop-blur-xl">
+        <div role="status" aria-live="polite" className="fixed bottom-5 left-1/2 z-[120] -translate-x-1/2 rounded-xl border border-discordHairline bg-discordMid/95 px-4 py-2.5 text-xs text-slate-100 shadow-2xl backdrop-blur-xl">
           {toastMessage}
         </div>
       )}

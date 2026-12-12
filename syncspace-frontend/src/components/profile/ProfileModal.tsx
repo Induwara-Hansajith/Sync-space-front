@@ -147,7 +147,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
-      <div className="relative w-full max-w-lg bg-discordMid rounded-lg shadow-2xl border border-discordHover overflow-hidden">
+      <div className="relative w-full max-w-lg bg-discordMid rounded-lg shadow-2xl border border-discordHairline overflow-hidden">
         {/* Hidden File Inputs for Banner & Avatar DP */}
         <input
           ref={bannerFileInputRef}
@@ -260,7 +260,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
               required
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full bg-discordDark border border-discordHover focus:border-discordBlurple rounded px-3 py-2 text-sm text-white outline-none"
+              className="w-full bg-discordDark border border-discordHairline focus:border-discordBlurple rounded px-3 py-2 text-sm text-discordText outline-none"
             />
           </div>
 
@@ -269,7 +269,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
               <label className="block text-xs font-bold uppercase tracking-wider text-discordMuted mb-1 flex items-center gap-1.5">
                 Account Role
               </label>
-              <div className="w-full bg-discordDark border border-discordHover rounded px-3 py-2 text-sm text-discordMuted">
+              <div className="w-full bg-discordDark border border-discordHairline rounded px-3 py-2 text-sm text-discordMuted">
                 {user.role} (managed by an administrator)
               </div>
             </div>
@@ -428,7 +428,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               placeholder="Tell the team about what you're building..."
-              className="w-full bg-discordDark border border-discordHover focus:border-discordBlurple rounded px-3 py-2 text-sm text-white placeholder-discordMuted/50 outline-none resize-none"
+              className="w-full bg-discordDark border border-discordHairline focus:border-discordBlurple rounded px-3 py-2 text-sm text-discordText placeholder-discordMuted/50 outline-none resize-none"
             />
           </div>
 
@@ -436,7 +436,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
           {saveError && (
             <p role="alert" className="text-sm text-red-300">{saveError}</p>
           )}
-          <div className="pt-2 flex items-center justify-end gap-3 border-t border-discordHover">
+          <div className="pt-2 flex items-center justify-end gap-3 border-t border-discordHairline">
             <button
               type="button"
               onClick={onClose}

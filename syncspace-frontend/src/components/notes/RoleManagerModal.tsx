@@ -76,9 +76,9 @@ export const RoleManagerModal: React.FC<RoleManagerModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
-      <div className="relative w-full max-w-lg bg-discordMid rounded-lg shadow-2xl border border-discordHover overflow-hidden text-discordText">
+      <div className="relative w-full max-w-lg bg-discordMid rounded-lg shadow-2xl border border-discordHairline overflow-hidden text-discordText">
         {/* Header */}
-        <div className="p-4 bg-discordDark border-b border-discordHover flex items-center justify-between">
+        <div className="p-4 bg-discordDark border-b border-discordHairline flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-discordBlurple/20 text-discordBlurple flex items-center justify-center">
               <Shield className="w-4 h-4" />
@@ -105,7 +105,7 @@ export const RoleManagerModal: React.FC<RoleManagerModalProps> = ({
           {/* Add collaborator form */}
           <form
             onSubmit={handleAddCollaborator}
-            className="p-3 bg-discordDark/70 rounded-md border border-discordHover/70 space-y-2.5"
+            className="p-3 bg-discordDark/70 rounded-md border border-discordHairline space-y-2.5"
           >
             <div className="text-xs font-bold uppercase tracking-wider text-discordMuted flex items-center gap-1.5">
               <UserPlus className="w-3.5 h-3.5 text-discordBlurple" /> Add New Collaborator
@@ -117,14 +117,14 @@ export const RoleManagerModal: React.FC<RoleManagerModalProps> = ({
                 placeholder="colleague@syncspace.dev"
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
-                className="bg-discordMid border border-discordHover focus:border-discordBlurple rounded px-2.5 py-1.5 text-xs text-white outline-none"
+                className="bg-discordMid border border-discordHairline focus:border-discordBlurple rounded px-2.5 py-1.5 text-xs text-discordText outline-none"
               />
               <input
                 type="text"
                 placeholder="Display Name (optional)"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                className="bg-discordMid border border-discordHover focus:border-discordBlurple rounded px-2.5 py-1.5 text-xs text-white outline-none"
+                className="bg-discordMid border border-discordHairline focus:border-discordBlurple rounded px-2.5 py-1.5 text-xs text-discordText outline-none"
               />
             </div>
             <div className="flex items-center gap-2">
@@ -158,7 +158,7 @@ export const RoleManagerModal: React.FC<RoleManagerModalProps> = ({
                 return (
                   <div
                     key={collab.userId}
-                    className="flex items-center justify-between p-2.5 rounded bg-discordDark border border-discordHover/60"
+                    className="flex items-center justify-between p-2.5 rounded bg-discordDark border border-discordHairline"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-7 h-7 rounded-full bg-discordBlurple/30 text-discordBlurple flex items-center justify-center font-bold text-xs shrink-0">
@@ -199,7 +199,7 @@ export const RoleManagerModal: React.FC<RoleManagerModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-3 bg-discordDark border-t border-discordHover flex items-center justify-end gap-2">
+        <div className="p-3 bg-discordDark border-t border-discordHairline flex items-center justify-end gap-2">
           <button
             onClick={onClose}
             className="px-3 py-1.5 text-xs text-discordText hover:underline"
