@@ -10,12 +10,9 @@ export type ConnectionStatus = 'CONNECTING' | 'CONNECTED' | 'DISCONNECTED' | 'ER
 class WebSocketService {
   private client: Client | null = null;
   private messageCallbacks: Map<string, Set<MessageCallback>> = new Map();
+  private roomSubscriptions: Map<string, () => void> = new Map();
   private statusListeners: Set<(status: ConnectionStatus) => void> = new Set();
   private status: ConnectionStatus = 'DISCONNECTED';
-  private currentRoom: string = 'general-chat';
-  constructor() {
-    this.initClient();
-  }
 
   private setStatus(newStatus: ConnectionStatus) {
     this.status = newStatus;
@@ -54,7 +51,10 @@ class WebSocketService {
 
       this.client.onConnect = () => {
         this.setStatus('CONNECTED');
-        this.subscribeToRoom(this.currentRoom);
+        this.roomSubscriptions.clear();
+        this.messageCallbacks.forEach((callbacks, room) => {
+          if (callbacks.size > 0) this.subscribeToRoom(room);
+        });
       };
 
       this.client.onStompError = (frame) => {
@@ -78,13 +78,12 @@ class WebSocketService {
   }
 
   public subscribe(room: string, callback: MessageCallback): () => void {
-    this.currentRoom = room;
-
     if (!this.messageCallbacks.has(room)) {
       this.messageCallbacks.set(room, new Set());
     }
     this.messageCallbacks.get(room)!.add(callback);
 
+    if (!this.client) this.initClient();
     if (this.client && this.client.connected) {
       this.subscribeToRoom(room);
     }
@@ -93,21 +92,40 @@ class WebSocketService {
       const callbacks = this.messageCallbacks.get(room);
       if (callbacks) {
         callbacks.delete(callback);
+        if (callbacks.size === 0) {
+          this.roomSubscriptions.get(room)?.();
+          this.roomSubscriptions.delete(room);
+          this.messageCallbacks.delete(room);
+        }
       }
     };
   }
 
   private subscribeToRoom(room: string) {
-    if (!this.client || !this.client.connected) return;
+    if (!this.client || !this.client.connected || this.roomSubscriptions.has(room)) return;
 
-    this.client.subscribe(`/topic/chat/${room}`, (stompMessage: IMessage) => {
+    const subscription = this.client.subscribe(`/topic/messages/${room}`, (stompMessage: IMessage) => {
       try {
-        const payload: ChatMessage = JSON.parse(stompMessage.body);
-        this.dispatchMessage(room, payload);
+        const payload = JSON.parse(stompMessage.body) as Partial<ChatMessage> & { noteId?: string };
+        const senderId = payload.senderId || 'unknown';
+        const isBot = payload.isBot ?? senderId.toLowerCase().includes('bot');
+        this.dispatchMessage(room, {
+          id: payload.id || `msg-${Date.now()}`,
+          room: payload.room || payload.noteId || room,
+          senderId,
+          senderName: payload.senderName || (isBot ? 'SyncBot AI' : senderId),
+          senderRole: payload.senderRole || 'VIEWER',
+          senderAvatarColor: payload.senderAvatarColor || '#5865F2',
+          content: payload.content || '',
+          timestamp: payload.timestamp || new Date().toISOString(),
+          isBot,
+          botBadge: payload.botBadge || (isBot ? 'BOT' : undefined),
+        });
       } catch (e) {
         console.error('Failed to parse incoming STOMP message:', e);
       }
     });
+    this.roomSubscriptions.set(room, () => subscription.unsubscribe());
   }
 
   private dispatchMessage(room: string, message: ChatMessage) {
@@ -127,7 +145,7 @@ class WebSocketService {
     };
 
     this.client.publish({
-      destination: `/app/chat/${room}`,
+      destination: `/app/send/${room}`,
       body: JSON.stringify(fullMessage),
     });
 
@@ -136,7 +154,10 @@ class WebSocketService {
 
   public disconnect() {
     if (this.client) {
-      this.client.deactivate();
+      this.roomSubscriptions.forEach((unsubscribe) => unsubscribe());
+      this.roomSubscriptions.clear();
+      this.messageCallbacks.clear();
+      void this.client.deactivate();
       this.client = null;
     }
     this.setStatus('DISCONNECTED');

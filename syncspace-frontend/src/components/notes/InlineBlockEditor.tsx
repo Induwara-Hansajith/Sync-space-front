@@ -58,6 +58,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
   const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null);
   const [editingImageUrlBlockId, setEditingImageUrlBlockId] = useState<string | null>(null);
   const [imageUrlInput, setImageUrlInput] = useState('');
+  const [documentUploadError, setDocumentUploadError] = useState<{ blockId: string; message: string } | null>(null);
 
   const permissions = ROLE_DEFINITIONS[effectiveRole];
   const canEdit = permissions.canEdit;
@@ -123,11 +124,11 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
         newBlock = {
           id: blockId,
           type: 'DOCUMENT',
-          content: 'System Specification',
+          content: '',
           metadata: {
-            fileName: 'syncspace-microservices-spec.pdf',
-            fileSize: '2.8 MB',
-            fileType: 'application/pdf',
+            fileName: '',
+            fileSize: '',
+            fileType: '',
           },
         };
         break;
@@ -198,17 +199,59 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
 
   // Handle document download action
   const handleDownloadDocument = (block: ContentBlock) => {
-    const fileName = block.metadata?.fileName || 'document.txt';
-    const blobContent = `--- Sync-Space Export ---\nDocument: ${fileName}\nNote Content Reference: ${block.content}\nTimestamp: ${new Date().toISOString()}\n`;
-    const blob = new Blob([blobContent], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
+    const downloadUrl = block.metadata?.downloadUrl;
+    if (!downloadUrl) return;
+
     const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
+    a.href = downloadUrl;
+    a.download = block.metadata?.fileName || 'document';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+  };
+
+  const handleDocumentFileUpload = (blockId: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const maxFileSize = 10 * 1024 * 1024;
+    if (file.size > maxFileSize) {
+      setDocumentUploadError({ blockId, message: 'Documents must be 10 MB or smaller.' });
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => {
+      setDocumentUploadError({ blockId, message: 'The selected document could not be read.' });
+    };
+    reader.onload = () => {
+      const downloadUrl = reader.result;
+      if (typeof downloadUrl !== 'string') {
+        setDocumentUploadError({ blockId, message: 'The selected document could not be read.' });
+        return;
+      }
+
+      const fileSize = file.size >= 1024 * 1024
+        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+        : `${(file.size / 1024).toFixed(1)} KB`;
+      onUpdateBlocks(blocks.map((block) =>
+        block.id === blockId
+          ? {
+              ...block,
+              metadata: {
+                ...block.metadata,
+                fileName: file.name,
+                fileSize,
+                fileType: file.type || 'application/octet-stream',
+                downloadUrl,
+              },
+            }
+          : block
+      ));
+      setDocumentUploadError(null);
+    };
+    reader.readAsDataURL(file);
   };
 
   // Copy code block snippet
@@ -620,34 +663,54 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
 
             {/* 6. DOCUMENT (Inline File Card with details & download action) */}
             {block.type === 'DOCUMENT' && (
-              <div className="flex items-center justify-between p-3.5 rounded-lg border border-[#1c1d22] bg-[#08080a] hover:bg-[#0d0e11] transition group/doc">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between p-3.5 rounded-lg border border-[#1c1d22] bg-[#08080a] hover:bg-[#0d0e11] transition group/doc">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-lg bg-discordBlurple/20 text-discordBlurple flex items-center justify-center shrink-0">
                     <FileText className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-white truncate flex items-center gap-2">
-                      <span>{block.metadata?.fileName || 'Attached-Document.pdf'}</span>
+                      <span>{block.metadata?.fileName || 'No document attached'}</span>
                       <span className="text-[10px] uppercase font-mono px-1.5 py-0.2 rounded bg-[#111215] text-discordMuted border border-[#1c1d22]">
-                        {block.metadata?.fileSize || '2.4 MB'}
+                        {block.metadata?.fileSize || 'No file'}
                       </span>
                     </div>
                     <div className="text-xs text-discordMuted truncate">
-                      {block.content || 'System Specification & Architecture Reference'}
+                      {block.content || block.metadata?.fileType || 'Upload a document to attach it to this note.'}
                     </div>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
+                  {canEdit && (
+                    <label className="px-3 py-1.5 rounded bg-[#111215] hover:bg-[#1a1c22] border border-[#1c1d22] hover:border-discordBlurple text-xs font-medium text-white flex items-center gap-1.5 transition shadow-sm cursor-pointer">
+                      <Upload className="w-3.5 h-3.5 text-discordBlurple" />
+                      <span>Upload</span>
+                      <input
+                        type="file"
+                        className="hidden"
+                        aria-label="Upload document"
+                        onChange={(e) => handleDocumentFileUpload(block.id, e)}
+                      />
+                    </label>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleDownloadDocument(block)}
-                    className="px-3 py-1.5 rounded bg-[#111215] hover:bg-[#1a1c22] border border-[#1c1d22] hover:border-discordBlurple text-xs font-medium text-white flex items-center gap-1.5 transition shadow-sm"
+                    disabled={!block.metadata?.downloadUrl}
+                    className="px-3 py-1.5 rounded bg-[#111215] hover:bg-[#1a1c22] border border-[#1c1d22] hover:border-discordBlurple text-xs font-medium text-white flex items-center gap-1.5 transition shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Download className="w-3.5 h-3.5 text-discordBlurple" />
                     <span>Download</span>
                   </button>
                 </div>
+              </div>
+                {documentUploadError?.blockId === block.id && (
+                  <p role="alert" className="text-xs text-discordRed px-1">
+                    {documentUploadError.message}
+                  </p>
+                )}
               </div>
             )}
           </div>

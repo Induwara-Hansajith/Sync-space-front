@@ -344,14 +344,6 @@ const getStoredChat = (room: string): ChatMessage[] => {
   }
 };
 
-const saveStoredChat = (room: string, messages: ChatMessage[]) => {
-  try {
-    localStorage.setItem(`${CHAT_STORAGE_KEY}_${room}`, JSON.stringify(messages));
-  } catch (err) {
-    console.warn('Error saving chat to localStorage:', err);
-  }
-};
-
 // ==========================================
 // NOTES API
 // ==========================================
@@ -383,6 +375,20 @@ export const notesApi = {
       const found = notes.find((n) => n.id === id);
       if (!found) throw new Error(`Note ${id} not found`);
       return found;
+    }
+  },
+
+  async getNoteVersion(id: string): Promise<string> {
+    try {
+      const res = await apiClient.get<{ updatedAt: string }>(`/api/notes/${id}/version`);
+      setBackendStatus(true);
+      return res.data.updatedAt;
+    } catch (err) {
+      setBackendStatus(false);
+      if (!MOCK_MODE) throw err;
+      const note = getStoredNotes().find((storedNote) => storedNote.id === id);
+      if (!note) throw new Error(`Note ${id} not found`);
+      return note.updatedAt;
     }
   },
 
@@ -522,44 +528,35 @@ export const notesApi = {
 // ==========================================
 // CHAT REST API (FOR RECENT MESSAGES)
 // ==========================================
+interface ChatHistoryRecord {
+  id: string;
+  noteId: string;
+  senderId: string;
+  content: string;
+  timestamp: string;
+}
+
 export const chatApi = {
   async getRecentMessages(room: string = 'general-chat'): Promise<ChatMessage[]> {
     try {
-      const res = await apiClient.get<ChatMessage[]>(`/api/chat/${room}/messages`);
+      const res = await apiClient.get<ChatHistoryRecord[]>(`/api/chat/history/${encodeURIComponent(room)}`);
       setBackendStatus(true);
-      return res.data;
+      return res.data.map((message) => ({
+        id: message.id,
+        room: message.noteId,
+        senderId: message.senderId,
+        senderName: message.senderId === 'AI_BOT' ? 'SyncBot AI' : message.senderId,
+        senderRole: 'VIEWER',
+        senderAvatarColor: '#5865F2',
+        content: message.content,
+        timestamp: message.timestamp,
+        isBot: message.senderId === 'AI_BOT',
+        botBadge: message.senderId === 'AI_BOT' ? 'BOT' : undefined,
+      }));
     } catch (err) {
       setBackendStatus(false);
       if (!MOCK_MODE) throw err;
       return getStoredChat(room);
-    }
-  },
-
-  async sendMessage(message: Partial<ChatMessage>): Promise<ChatMessage> {
-    const fullMsg: ChatMessage = {
-      id: `m-${Date.now()}`,
-      room: message.room || 'general-chat',
-      senderId: message.senderId || 'anon',
-      senderName: message.senderName || 'Anonymous',
-      senderRole: message.senderRole || 'VIEWER',
-      senderAvatarColor: message.senderAvatarColor || '#5865F2',
-      content: message.content || '',
-      timestamp: new Date().toISOString(),
-      isBot: message.isBot,
-      botBadge: message.botBadge,
-    };
-
-    try {
-      const res = await apiClient.post<ChatMessage>(`/api/chat/${fullMsg.room}/messages`, fullMsg);
-      setBackendStatus(true);
-      return res.data;
-    } catch (err) {
-      setBackendStatus(false);
-      if (!MOCK_MODE) throw err;
-      const existing = getStoredChat(fullMsg.room);
-      const updated = [...existing, fullMsg];
-      saveStoredChat(fullMsg.room, updated);
-      return fullMsg;
     }
   },
 };

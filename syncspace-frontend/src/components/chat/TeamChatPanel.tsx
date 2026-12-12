@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { User, ChatMessage } from '../../types';
 import { webSocketService, ConnectionStatus } from '../../services/websocket';
-import { aiApi, chatApi } from '../../services/api';
+import { chatApi } from '../../services/api';
 import {
   Hash,
   Send,
@@ -41,14 +41,25 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
 
   // Subscribe to channel messages via STOMP and load history
   useEffect(() => {
+    let active = true;
+    setMessages([]);
+    setChatError(null);
+
     chatApi.getRecentMessages(currentChannel).then((initial) => {
-      setMessages(initial);
+      if (!active) return;
+      setMessages((current) => {
+        const merged = new Map(initial.map((message) => [message.id, message]));
+        current.forEach((message) => merged.set(message.id, message));
+        return [...merged.values()].sort(
+          (left, right) => new Date(left.timestamp).getTime() - new Date(right.timestamp).getTime(),
+        );
+      });
       setChatError(null);
     }).catch(() => {
-      setChatError('Unable to load chat history from the backend.');
+      if (active) setChatError('Unable to load chat history from the backend.');
     });
 
-    // Subscribe to STOMP topic (/topic/chat/{room})
+    // Subscribe to the backend's /topic/messages/{noteId} destination.
     const unsubscribe = webSocketService.subscribe(currentChannel, (newMsg: ChatMessage) => {
       setMessages((prev) => {
         // Prevent duplicate IDs
@@ -58,6 +69,7 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
     });
 
     return () => {
+      active = false;
       unsubscribe();
     };
   }, [currentChannel]);
@@ -75,6 +87,11 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
     const content = inputMessage.trim();
     const aiMentioned = /(^|\s)@ai\b/i.test(content);
     const aiQuestion = content.replace(/(^|\s)@ai\b/gi, ' ').trim();
+    if (aiMentioned && !aiQuestion) {
+      setChatError('Add a question after @ai to get an AI response.');
+      return;
+    }
+
     const sent = webSocketService.sendMessage(currentChannel, {
       room: currentChannel,
       senderId: currentUser.id,
@@ -86,36 +103,8 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
     if (sent) {
       setInputMessage('');
       setChatError(null);
-      if (aiMentioned) {
-        if (aiQuestion) {
-          void askAi(currentChannel, aiQuestion);
-        } else {
-          setChatError('Add a question after @ai to get an AI response.');
-        }
-      }
     } else {
       setChatError('Chat service is disconnected. Your message was not sent.');
-    }
-  };
-
-  const askAi = async (room: string, question: string) => {
-    try {
-      const { answer } = await aiApi.askChatQuestion(question);
-      const sent = webSocketService.sendMessage(room, {
-        room,
-        senderId: 'syncspace-bot',
-        senderName: 'SyncBot AI',
-        senderRole: 'VIEWER',
-        senderAvatarColor: '#5865F2',
-        content: answer,
-        isBot: true,
-        botBadge: 'BOT',
-      });
-      if (!sent) {
-        setChatError('AI responded, but chat disconnected before the response could be shared.');
-      }
-    } catch {
-      setChatError('The AI service could not answer. Please try again later.');
     }
   };
 
@@ -178,7 +167,7 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
       {/* Real-Time Message Stream */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 select-text">
         {messages.map((msg, index) => {
-          const isAiBot = msg.isBot || msg.senderId.includes('bot');
+          const isAiBot = msg.isBot || msg.senderId.toLowerCase().includes('bot');
           const isCurrentUser = msg.senderId === currentUser.id;
 
           // Render styled AI Bot Bubble

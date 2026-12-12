@@ -1,6 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import axios from 'axios';
 import { User, Note, Role } from './types';
 import { authApi, notesApi, onBackendStatusChange } from './services/api';
+import { webSocketService } from './services/websocket';
 import { AuthScreen } from './components/auth/AuthScreen';
 import { ProfileModal } from './components/profile/ProfileModal';
 import { AiSidebar } from './components/ai/AiSidebar';
@@ -20,6 +22,9 @@ export const App: React.FC = () => {
   const isMockMode = import.meta.env.VITE_ENABLE_MOCK_MODE === 'true';
   const noteSaveQueues = useRef(new Map<string, Promise<void>>());
   const noteUpdateVersions = useRef(new Map<string, number>());
+  const noteServerVersions = useRef(new Map<string, string>());
+  const conflictedNoteIds = useRef(new Set<string>());
+  const noteSyncErrorNotified = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -50,6 +55,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (currentUser) {
       notesApi.getNotes().then((loadedNotes) => {
+        loadedNotes.forEach((note) => noteServerVersions.current.set(note.id, note.updatedAt));
         setNotes(loadedNotes);
         if (loadedNotes.length > 0) {
           setActiveNote(loadedNotes[0]);
@@ -68,6 +74,11 @@ export const App: React.FC = () => {
   const handleLogout = async () => {
     try {
       await authApi.logout();
+      webSocketService.disconnect();
+      noteServerVersions.current.clear();
+      conflictedNoteIds.current.clear();
+      setNotes([]);
+      setActiveNote(null);
       setCurrentUser(null);
       setSimulatedRole(null);
       showToast('Logged out of Sync-Space');
@@ -87,10 +98,72 @@ export const App: React.FC = () => {
     }
   };
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
-  };
+  }, []);
+
+  useEffect(() => {
+    const noteId = activeNote?.id;
+    if (!currentUser || !noteId) return;
+
+    let active = true;
+    let requestInFlight = false;
+
+    const syncActiveNote = async () => {
+      if (
+        requestInFlight
+        || noteSaveQueues.current.has(noteId)
+        || conflictedNoteIds.current.has(noteId)
+      ) {
+        return;
+      }
+
+      requestInFlight = true;
+      try {
+        const latestVersion = await notesApi.getNoteVersion(noteId);
+        if (latestVersion === noteServerVersions.current.get(noteId)) {
+          noteSyncErrorNotified.current = false;
+          return;
+        }
+
+        const latest = await notesApi.getNoteById(noteId);
+        if (
+          !active
+          || noteSaveQueues.current.has(noteId)
+          || conflictedNoteIds.current.has(noteId)
+        ) {
+          return;
+        }
+
+        noteServerVersions.current.set(noteId, latest.updatedAt);
+        setNotes((current) => current.map((note) =>
+          note.id === latest.id && note.updatedAt !== latest.updatedAt ? latest : note
+        ));
+        setActiveNote((current) =>
+          current?.id === latest.id && current.updatedAt !== latest.updatedAt ? latest : current
+        );
+        noteSyncErrorNotified.current = false;
+      } catch {
+        if (active && !noteSyncErrorNotified.current) {
+          noteSyncErrorNotified.current = true;
+          showToast('Live note sync is temporarily unavailable. Check your connection.');
+        }
+      } finally {
+        requestInFlight = false;
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      void syncActiveNote();
+    }, 2500);
+    void syncActiveNote();
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [activeNote?.id, currentUser?.id, showToast]);
 
   const handleCreateNote = async () => {
     if (!currentUser) return;
@@ -124,6 +197,7 @@ export const App: React.FC = () => {
 
       setNotes((prev) => [newNote, ...prev]);
       setActiveNote(newNote);
+      noteServerVersions.current.set(newNote.id, newNote.updatedAt);
       showToast('New collaborative note created');
     } catch {
       showToast('Note was not created. Check the API Gateway connection.');
@@ -131,6 +205,8 @@ export const App: React.FC = () => {
   };
 
   const handleUpdateNote = (updated: Note) => {
+    if (conflictedNoteIds.current.has(updated.id)) return;
+
     setNotes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
     setActiveNote(updated);
 
@@ -138,13 +214,37 @@ export const App: React.FC = () => {
     noteUpdateVersions.current.set(updated.id, version);
     const previousSave = noteSaveQueues.current.get(updated.id) || Promise.resolve();
     const nextSave = previousSave.then(async () => {
+      if (conflictedNoteIds.current.has(updated.id)) return;
+
       try {
-        const saved = await notesApi.updateNote(updated.id, updated);
+        const expectedUpdatedAt = noteServerVersions.current.get(updated.id) || updated.updatedAt;
+        const saved = await notesApi.updateNote(updated.id, { ...updated, updatedAt: expectedUpdatedAt });
+        noteServerVersions.current.set(saved.id, saved.updatedAt);
         if (noteUpdateVersions.current.get(updated.id) === version) {
           setNotes((prev) => prev.map((note) => note.id === saved.id ? saved : note));
           setActiveNote((current) => current?.id === saved.id ? saved : current);
+        } else {
+          setNotes((prev) => prev.map((note) =>
+            note.id === saved.id ? { ...note, updatedAt: saved.updatedAt } : note
+          ));
+          setActiveNote((current) =>
+            current?.id === saved.id ? { ...current, updatedAt: saved.updatedAt } : current
+          );
         }
-      } catch {
+      } catch (error) {
+        if (axios.isAxiosError(error) && error.response?.status === 409) {
+          conflictedNoteIds.current.add(updated.id);
+          try {
+            const latest = await notesApi.getNoteById(updated.id);
+            noteServerVersions.current.set(latest.id, latest.updatedAt);
+            setNotes((prev) => prev.map((note) => note.id === latest.id ? latest : note));
+            setActiveNote((current) => current?.id === latest.id ? latest : current);
+            showToast('A collaborator updated this note. Latest version loaded; reapply your edit.');
+          } catch {
+            showToast('A collaborator updated this note, but the latest version could not be loaded. Refresh before editing.');
+          }
+          return;
+        }
         showToast('Note changes were not saved. Check the API Gateway connection.');
       }
     });
@@ -152,6 +252,7 @@ export const App: React.FC = () => {
     void nextSave.finally(() => {
       if (noteSaveQueues.current.get(updated.id) === nextSave) {
         noteSaveQueues.current.delete(updated.id);
+        conflictedNoteIds.current.delete(updated.id);
       }
     });
   };
@@ -168,6 +269,8 @@ export const App: React.FC = () => {
       setActiveNote(filtered[0] || null);
       return filtered;
     });
+    noteServerVersions.current.delete(noteId);
+    conflictedNoteIds.current.delete(noteId);
     showToast('Note deleted');
   };
 
