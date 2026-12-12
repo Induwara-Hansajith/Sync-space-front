@@ -141,4 +141,4 @@ docker-compose up -d
 ```
 The Nginx server serves the optimized SPA on port 3000 and proxies `/api/` and `/ws` requests to the Spring Cloud Gateway at `http://host.docker.internal:8080`. Set `API_GATEWAY_URL` in the Compose environment to use a different gateway address. The gateway must be reachable from the Docker host on port 8080.
 
-Pushes to `main` that change `syncspace-frontend/` trigger `.github/workflows/deploy-frontend.yaml`. It runs on the existing self-hosted runner, rebuilds the `syncspace-frontend` Compose project, and checks that the origin responds on port 3000. The runner must have Docker Compose and access to that port.
+Production deployment runs from the backend repository's self-hosted runner workflow. That workflow checks out the latest `main` of this repository, rebuilds the frontend image without using cached build layers, replaces the `syncspace-frontend` container, and checks the origin on port 3000. Frontend-only pushes do not start a deployment; trigger the backend workflow manually after frontend changes.
