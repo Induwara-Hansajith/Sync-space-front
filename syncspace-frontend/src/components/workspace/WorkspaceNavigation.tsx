@@ -12,7 +12,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { Channel, Note, Server, User, WorkspaceInvite } from '../../types';
+import { Channel, Note, OnlineMember, Server, User, WorkspaceInvite } from '../../types';
 
 interface ServerRailProps {
   servers: Server[];
@@ -70,6 +70,8 @@ interface ChannelSidebarProps {
   activeChannelId: string;
   notes: Note[];
   user: User;
+  onlineMembers: OnlineMember[];
+  isPresenceReady: boolean;
   isLoading: boolean;
   onSelectChannel: (channel: Channel) => void;
   onCreateNote: () => void;
@@ -89,6 +91,8 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
   activeChannelId,
   notes,
   user,
+  onlineMembers,
+  isPresenceReady,
   isLoading,
   onSelectChannel,
   onCreateNote,
@@ -255,6 +259,27 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
           )}
         </section>
       </div>
+
+      <section className="shrink-0 border-t border-discordHairline px-3 py-2.5" aria-label="Online workspace members">
+        <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold tracking-[0.12em] text-slate-500">
+          <span>ONLINE</span>
+          <span>{onlineMembers.length}</span>
+        </div>
+        {onlineMembers.length > 0 ? (
+          <ul className="max-h-28 space-y-1 overflow-y-auto">
+            {onlineMembers.map((member) => (
+              <li key={member.userId} className="flex min-w-0 items-center gap-2 text-xs text-slate-200" title={member.displayName}>
+                <span className="h-2 w-2 shrink-0 rounded-full bg-discordBlurple ring-2 ring-discordBlurple/15" />
+                <span className="truncate">{member.displayName}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[11px] text-slate-600" role="status">
+            {isPresenceReady ? 'No members online' : 'Connecting to live presence…'}
+          </p>
+        )}
+      </section>
 
       <div className="relative shrink-0 border-t border-discordHairline p-2.5">
         {showNotifications && (

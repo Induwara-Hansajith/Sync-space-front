@@ -37,7 +37,7 @@ export const onBackendStatusChange = (listener: ConnectionStatusListener) => {
   };
 };
 
-const setBackendStatus = (live: boolean) => {
+const setBackendStatus = (live: boolean | null) => {
   if (isBackendLive !== live) {
     isBackendLive = live;
     connectionListeners.forEach((fn) => fn(live));
@@ -45,7 +45,7 @@ const setBackendStatus = (live: boolean) => {
 };
 
 const setBackendStatusFromError = (error: unknown) => {
-  setBackendStatus(!axios.isAxiosError(error) || error.response !== undefined);
+  setBackendStatus(axios.isAxiosError(error) && error.response === undefined ? null : true);
 };
 
 const isNote = (value: unknown): value is Note => {
@@ -713,7 +713,11 @@ const formatNoteContext = (title: string, blocks: ContentBlock[]) => [
 
 const requestAiAnswer = async (question: string, context?: string): Promise<string> => {
   try {
-    const response = await apiClient.post<{ answer: string }>('/api/ai/chat', { question, context });
+    const response = await apiClient.post<{ answer: string }>(
+      '/api/ai/chat',
+      { question, context },
+      { timeout: 90000 }
+    );
     if (!response.data.answer.trim()) {
       throw new Error('AI service returned an empty response.');
     }
@@ -727,7 +731,11 @@ const requestAiAnswer = async (question: string, context?: string): Promise<stri
 
 const requestAiCommand = async (command: 'summarize' | 'tasks', payload: string): Promise<string> => {
   try {
-    const response = await apiClient.post<{ result: string }>('/api/ai/command', { command, payload });
+    const response = await apiClient.post<{ result: string }>(
+      '/api/ai/command',
+      { command, payload },
+      { timeout: 90000 }
+    );
     if (!response.data.result.trim()) {
       throw new Error('AI service returned an empty response.');
     }

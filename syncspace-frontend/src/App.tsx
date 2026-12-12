@@ -14,7 +14,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { User, Note, Role, Server, Channel, ContentBlock, AiMessage } from './types';
+import { User, Note, Role, Server, Channel, ContentBlock, AiMessage, OnlineMember } from './types';
 import { authApi, notesApi, onBackendStatusChange, workspacesApi } from './services/api';
 import { webSocketService, ConnectionStatus } from './services/websocket';
 import { AuthScreen } from './components/auth/AuthScreen';
@@ -99,6 +99,8 @@ export const App: React.FC = () => {
   const [workspaces, setWorkspaces] = useState<Server[]>([]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState(getInitialWorkspace);
   const [workspaceChannels, setWorkspaceChannels] = useState<Channel[]>([]);
+  const [onlineMembers, setOnlineMembers] = useState<OnlineMember[]>([]);
+  const [presenceLoaded, setPresenceLoaded] = useState(false);
   const [isChannelsLoading, setIsChannelsLoading] = useState(false);
   const [activeNote, setActiveNote] = useState<Note | null>(null);
   const [activeChannelId, setActiveChannelId] = useState(getInitialChannel);
@@ -190,6 +192,25 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => webSocketService.onStatusChange(setWsStatus), []);
+
+  useEffect(() => {
+    if (!currentUser || !activeWorkspaceId) {
+      setOnlineMembers([]);
+      setPresenceLoaded(false);
+      return;
+    }
+
+    setOnlineMembers([]);
+    setPresenceLoaded(false);
+    return webSocketService.subscribePresence(activeWorkspaceId, (members) => {
+      setOnlineMembers(members);
+      setPresenceLoaded(true);
+    });
+  }, [activeWorkspaceId, currentUser?.id]);
+
+  useEffect(() => {
+    if (wsStatus !== 'CONNECTED') setPresenceLoaded(false);
+  }, [wsStatus]);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -614,6 +635,8 @@ export const App: React.FC = () => {
               activeChannelId={activeChannel?.id || ''}
               notes={notes}
               user={currentUser}
+              onlineMembers={onlineMembers}
+              isPresenceReady={presenceLoaded}
               isLoading={isNotesLoading || isChannelsLoading}
               onSelectChannel={selectChannel}
               onCreateNote={() => void handleCreateNote()}
@@ -654,9 +677,9 @@ export const App: React.FC = () => {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <div title={isBackendLive === true ? 'API Gateway connected' : isBackendLive === false ? 'API Gateway unavailable' : 'Waiting for API response'} className={`hidden items-center gap-1 rounded-full border px-2 py-1 font-mono text-[9px] sm:flex ${isBackendLive === true ? 'border-discordBlurple/30 bg-discordBlurple/[0.08] text-discordText' : isBackendLive === false ? 'border-discordRed/30 bg-discordRed/[0.08] text-discordText' : 'border-discordHairline bg-white/[0.025] text-slate-400'}`}>
+            <div title={isBackendLive === true ? 'API Gateway connected' : isBackendLive === false ? 'API Gateway unavailable' : 'API Gateway status is unconfirmed'} className={`hidden items-center gap-1 rounded-full border px-2 py-1 font-mono text-[9px] sm:flex ${isBackendLive === true ? 'border-discordBlurple/30 bg-discordBlurple/[0.08] text-discordText' : isBackendLive === false ? 'border-discordRed/30 bg-discordRed/[0.08] text-discordText' : 'border-discordHairline bg-white/[0.025] text-slate-400'}`}>
               <ServerIcon className="h-3 w-3" />
-              Gateway {isBackendLive === true ? 'Live' : isBackendLive === false ? isMockMode ? 'Mock' : 'Offline' : '…'}
+              Gateway {isBackendLive === true ? 'Live' : isBackendLive === false ? isMockMode ? 'Mock' : 'Offline' : 'Unknown'}
             </div>
             <div title={`Chat transport: ${wsStatus.toLowerCase()}`} className={`hidden items-center gap-1 rounded-full border px-2 py-1 font-mono text-[9px] lg:flex ${wsStatus === 'CONNECTED' ? 'border-discordBlurple/30 bg-discordBlurple/[0.08] text-discordText' : wsStatus === 'ERROR' ? 'border-discordRed/30 bg-discordRed/[0.08] text-discordText' : 'border-discordYellow/30 bg-discordYellow/[0.08] text-discordText'}`}>
               {wsStatus === 'CONNECTED' ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
@@ -762,6 +785,8 @@ export const App: React.FC = () => {
                   activeChannelId={activeChannel?.id || ''}
                   notes={notes}
                   user={currentUser}
+                  onlineMembers={onlineMembers}
+                  isPresenceReady={presenceLoaded}
                   isLoading={isNotesLoading || isChannelsLoading}
                   onSelectChannel={selectChannel}
                   onCreateNote={() => {

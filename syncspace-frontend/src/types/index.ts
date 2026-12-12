@@ -117,6 +117,18 @@ export interface ChatMessage {
   botBadge?: string;
 }
 
+export interface OnlineMember {
+  userId: string;
+  displayName: string;
+  avatarColor: string | null;
+}
+
+export interface TypingEvent {
+  userId: string;
+  displayName: string;
+  typing: boolean;
+}
+
 export interface AiMessage {
   id: string;
   sender: 'USER' | 'AI';

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import axios from 'axios';
 import { AIAssistantAction, AiMessage, Channel, Note, User } from '../../types';
 import { aiApi } from '../../services/api';
 import {
@@ -33,6 +34,22 @@ const QUICK_ACTIONS: (AIAssistantAction & { icon: typeof Sparkles | typeof ListT
 ] as const;
 
 type QuickActionId = AIAssistantAction['id'];
+
+const aiFailureMessage = (error: unknown) => {
+  if (!axios.isAxiosError(error)) {
+    return 'The AI request failed. Check the AI service connection and try again.';
+  }
+  if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+    return 'The AI response timed out. Check that the local model is running and try again.';
+  }
+  if (error.response?.status === 404) {
+    return 'The AI model endpoint returned 404. Check the Ollama URL and that the syncspace-ai model is installed.';
+  }
+  if (error.response?.status) {
+    return `The AI service returned HTTP ${error.response.status}. Check the AI service logs and try again.`;
+  }
+  return 'The AI service could not be reached. Check the gateway and AI service connection.';
+};
 
 export const AiSidebar: React.FC<AiSidebarProps> = ({
   user,
@@ -101,8 +118,8 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
         );
         addResponse(result.answer, 'EXPLAIN_CODE');
       }
-    } catch {
-      onNotify('The AI request failed. Check the AI service connection and try again.');
+    } catch (error) {
+      onNotify(aiFailureMessage(error));
     } finally {
       setIsLoading(false);
       setActiveAction(null);
@@ -127,8 +144,8 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
         blocks: activeNote?.blocks || [],
       });
       addResponse(result.answer, 'ASK');
-    } catch {
-      onNotify('The AI could not answer. Check the AI service connection and try again.');
+    } catch (error) {
+      onNotify(aiFailureMessage(error));
     } finally {
       setIsLoading(false);
     }

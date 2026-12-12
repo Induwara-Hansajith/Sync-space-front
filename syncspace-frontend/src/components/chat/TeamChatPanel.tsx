@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { User, ChatMessage } from '../../types';
+import { User, ChatMessage, TypingEvent } from '../../types';
 import { webSocketService, ConnectionStatus } from '../../services/websocket';
 import { chatApi } from '../../services/api';
 import {
@@ -26,9 +26,14 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser, chann
   const [historyFailed, setHistoryFailed] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const [historyRetry, setHistoryRetry] = useState(0);
+  const [typingUsers, setTypingUsers] = useState<Map<string, string>>(new Map());
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const typingTimersRef = useRef(new Map<string, number>());
+  const typingIdleTimerRef = useRef<number | null>(null);
+  const typingStateRef = useRef(false);
+  const lastTypingSentAtRef = useRef(0);
 
   // Monitor connection statuses
   useEffect(() => {
@@ -89,6 +94,48 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser, chann
     };
   }, [channelId, historyRetry, onNotify]);
 
+  useEffect(() => {
+    setTypingUsers(new Map());
+    const unsubscribe = webSocketService.subscribeTyping(channelId, (event: TypingEvent) => {
+      if (event.userId === currentUser.id) return;
+
+      const previousTimer = typingTimersRef.current.get(event.userId);
+      if (previousTimer !== undefined) window.clearTimeout(previousTimer);
+
+      if (!event.typing) {
+        typingTimersRef.current.delete(event.userId);
+        setTypingUsers((current) => {
+          const next = new Map(current);
+          next.delete(event.userId);
+          return next;
+        });
+        return;
+      }
+
+      setTypingUsers((current) => new Map(current).set(event.userId, event.displayName));
+      const timer = window.setTimeout(() => {
+        typingTimersRef.current.delete(event.userId);
+        setTypingUsers((current) => {
+          const next = new Map(current);
+          next.delete(event.userId);
+          return next;
+        });
+      }, 4000);
+      typingTimersRef.current.set(event.userId, timer);
+    });
+
+    return () => {
+      unsubscribe();
+      typingTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+      typingTimersRef.current.clear();
+      if (typingIdleTimerRef.current !== null) window.clearTimeout(typingIdleTimerRef.current);
+      if (typingStateRef.current) webSocketService.sendTyping(channelId, false);
+      typingIdleTimerRef.current = null;
+      typingStateRef.current = false;
+      lastTypingSentAtRef.current = 0;
+    };
+  }, [channelId, currentUser.id]);
+
   // Scroll to bottom on new message
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -117,9 +164,36 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser, chann
     });
     if (sent) {
       setInputMessage('');
+      stopTyping();
     } else {
       onNotify('Chat service is disconnected. Your message was not sent.');
     }
+  };
+
+  const stopTyping = () => {
+    if (typingIdleTimerRef.current !== null) {
+      window.clearTimeout(typingIdleTimerRef.current);
+      typingIdleTimerRef.current = null;
+    }
+    if (typingStateRef.current) webSocketService.sendTyping(channelId, false);
+    typingStateRef.current = false;
+  };
+
+  const handleMessageChange = (value: string) => {
+    setInputMessage(value);
+    if (!value.trim()) {
+      stopTyping();
+      return;
+    }
+
+    const now = Date.now();
+    if (!typingStateRef.current || now - lastTypingSentAtRef.current >= 1200) {
+      typingStateRef.current = webSocketService.sendTyping(channelId, true);
+      if (typingStateRef.current) lastTypingSentAtRef.current = now;
+    }
+
+    if (typingIdleTimerRef.current !== null) window.clearTimeout(typingIdleTimerRef.current);
+    typingIdleTimerRef.current = window.setTimeout(stopTyping, 1800);
   };
 
   // Quick action: insert @ai mention
@@ -286,6 +360,11 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser, chann
           );
         })}
 
+        {typingUsers.size > 0 && (
+          <div className="text-[11px] italic text-slate-500" role="status" aria-live="polite">
+            {[...typingUsers.values()].join(', ')} {typingUsers.size === 1 ? 'is' : 'are'} typing…
+          </div>
+        )}
         <div ref={messagesEndRef} />
       </div>
 
@@ -307,7 +386,8 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser, chann
               ref={inputRef}
               type="text"
               value={inputMessage}
-              onChange={(e) => setInputMessage(e.target.value)}
+              onChange={(e) => handleMessageChange(e.target.value)}
+              onBlur={stopTyping}
               placeholder={wsStatus === 'CONNECTED' ? `Message #${channelName}...` : 'Chat is reconnecting…'}
               className="flex-1 bg-transparent py-3 text-xs text-slate-200 placeholder-slate-600 outline-none"
             />
