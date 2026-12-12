@@ -161,7 +161,7 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
   }
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#0b0e14]">
+    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-discordBlack">
       <main className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8">
         <div className="mx-auto w-full max-w-[820px]">
         {/* Hidden Cover File Input */}
@@ -175,7 +175,7 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
 
         {/* Cover Image Banner (if note has cover) */}
         {activeNote.coverImage ? (
-          <div className="relative group/cover mb-6 rounded-2xl overflow-hidden h-52 border border-[#1c1d22] shadow-2xl bg-[#08080a]">
+          <div className="relative group/cover mb-6 rounded-2xl overflow-hidden h-52 border border-white/10 shadow-2xl bg-discordOled">
             <img
               src={activeNote.coverImage}
               alt="Note Cover Banner"
@@ -188,7 +188,7 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
                   onClick={() => setIsCoverModalOpen(true)}
                   className="px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/10 rounded flex items-center gap-1.5 transition"
                 >
-                  <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
+                  <ImageIcon className="w-3.5 h-3.5 text-indigo-400" />
                   <span>Change Cover</span>
                 </button>
                 <button
@@ -217,15 +217,15 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCoverModalOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0a0a0c] hover:bg-[#141518] border border-[#1c1d22] text-xs font-medium text-discordMuted hover:text-white transition shadow-sm group/btn"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-discordOled hover:bg-discordMid border border-white/10 text-xs font-medium text-discordMuted hover:text-white transition shadow-sm group/btn"
               >
-                <ImageIcon className="w-3.5 h-3.5 text-pink-400 group-hover/btn:scale-110 transition-transform" />
+                <ImageIcon className="w-3.5 h-3.5 text-indigo-400 group-hover/btn:scale-110 transition-transform" />
                 <span>Add Cover Image</span>
               </button>
               <button
                 type="button"
                 onClick={() => coverFileInputRef.current?.click()}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0a0a0c] hover:bg-[#141518] border border-[#1c1d22] text-xs font-medium text-discordMuted hover:text-white transition shadow-sm"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-discordOled hover:bg-discordMid border border-white/10 text-xs font-medium text-discordMuted hover:text-white transition shadow-sm"
               >
                 <Upload className="w-3.5 h-3.5 text-discordBlurple" />
                 <span>Upload From Device</span>
@@ -251,7 +251,7 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
             <span>&bull;</span>
             <span>Updated {new Date(activeNote.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
             <span>&bull;</span>
-            <span className="px-2 py-0.5 rounded bg-[#0a0a0c] text-discordBlurple font-mono text-[10px] border border-[#1c1d22]">
+            <span className="px-2 py-0.5 rounded bg-discordOled text-discordBlurple font-mono text-[10px] border border-white/10">
               {activeNote.category}
             </span>
           </div>
@@ -273,10 +273,10 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
       {/* Cover Image Selector Modal */}
       {isCoverModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="relative w-full max-w-lg bg-[#0d0e11] rounded-xl border border-[#202127] shadow-2xl p-5 text-discordText">
-            <div className="flex items-center justify-between pb-3 border-b border-[#1c1d22] mb-4">
+          <div className="relative w-full max-w-lg bg-discordDark rounded-xl border border-white/10 shadow-2xl p-5 text-discordText">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-4">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-pink-500/20 text-pink-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-rose-500/20 text-rose-300 flex items-center justify-center">
                   <ImageIcon className="w-4 h-4" />
                 </div>
                 <div>
@@ -286,14 +286,14 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
               </div>
               <button
                 onClick={() => setIsCoverModalOpen(false)}
-                className="text-discordMuted hover:text-white p-1 rounded hover:bg-[#18191c]"
+                className="text-discordMuted hover:text-white p-1 rounded hover:bg-discordMid"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Upload from device */}
-            <div className="mb-4 p-3 rounded-lg bg-black border border-[#1c1d22] flex items-center justify-between">
+            <div className="mb-4 p-3 rounded-lg bg-discordOled border border-white/10 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Upload className="w-4 h-4 text-discordBlurple" />
                 <span className="text-xs font-medium text-white">Upload from Computer</span>
@@ -319,7 +319,7 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
                   placeholder="https://images.unsplash.com/..."
                   value={customCoverUrl}
                   onChange={(e) => setCustomCoverUrl(e.target.value)}
-                  className="flex-1 bg-black border border-[#1c1d22] focus:border-discordBlurple rounded px-3 py-1.5 text-xs text-white placeholder-discordMuted/50 outline-none"
+                  className="flex-1 bg-discordOled border border-white/10 focus:border-discordBlurple rounded px-3 py-1.5 text-xs text-white placeholder-discordMuted/50 outline-none"
                 />
                 <button
                   type="button"
@@ -343,7 +343,7 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
                     key={preset.name}
                     type="button"
                     onClick={() => handleSetCover(preset.url)}
-                    className="group relative h-20 rounded-lg overflow-hidden border border-[#1c1d22] hover:border-discordBlurple transition text-left"
+                    className="group relative h-20 rounded-lg overflow-hidden border border-white/10 hover:border-discordBlurple transition text-left"
                   >
                     <img src={preset.url} alt={preset.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-end p-2">

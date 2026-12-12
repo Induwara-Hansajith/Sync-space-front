@@ -44,6 +44,10 @@ const setBackendStatus = (live: boolean) => {
   }
 };
 
+const setBackendStatusFromError = (error: unknown) => {
+  setBackendStatus(!axios.isAxiosError(error) || error.response !== undefined);
+};
+
 const isNote = (value: unknown): value is Note => {
   if (!value || typeof value !== 'object') return false;
 
@@ -367,7 +371,7 @@ export const notesApi = {
       setBackendStatus(true);
       return res.data;
     } catch (err) {
-      setBackendStatus(false);
+      setBackendStatusFromError(err);
       if (!MOCK_MODE) throw err;
       return getStoredNotes();
     }
@@ -379,7 +383,7 @@ export const notesApi = {
       setBackendStatus(true);
       return res.data;
     } catch (err) {
-      setBackendStatus(false);
+      setBackendStatusFromError(err);
       if (!MOCK_MODE) throw err;
       const notes = getStoredNotes();
       const found = notes.find((n) => n.id === id);
@@ -394,7 +398,7 @@ export const notesApi = {
       setBackendStatus(true);
       return res.data.updatedAt;
     } catch (err) {
-      setBackendStatus(false);
+      setBackendStatusFromError(err);
       if (!MOCK_MODE) throw err;
       const note = getStoredNotes().find((storedNote) => storedNote.id === id);
       if (!note) throw new Error(`Note ${id} not found`);
@@ -426,7 +430,7 @@ export const notesApi = {
       setBackendStatus(true);
       return res.data;
     } catch (err) {
-      setBackendStatus(false);
+      setBackendStatusFromError(err);
       if (!MOCK_MODE) throw err;
       const notes = getStoredNotes();
       const updated = [newNote, ...notes];
@@ -441,7 +445,7 @@ export const notesApi = {
       setBackendStatus(true);
       return res.data;
     } catch (err) {
-      setBackendStatus(false);
+      setBackendStatusFromError(err);
       if (!MOCK_MODE) throw err;
       const notes = getStoredNotes();
       const idx = notes.findIndex((n) => n.id === id);
@@ -464,7 +468,7 @@ export const notesApi = {
       setBackendStatus(true);
       return { success: true };
     } catch (err) {
-      setBackendStatus(false);
+      setBackendStatusFromError(err);
       if (!MOCK_MODE) throw err;
       const notes = getStoredNotes();
       const filtered = notes.filter((n) => n.id !== id);
@@ -479,7 +483,7 @@ export const notesApi = {
       setBackendStatus(true);
       return res.data;
     } catch (err) {
-      setBackendStatus(false);
+      setBackendStatusFromError(err);
       if (!MOCK_MODE) throw err;
       const notes = getStoredNotes();
       const note = notes.find((n) => n.id === noteId);
@@ -504,7 +508,7 @@ export const notesApi = {
       setBackendStatus(true);
       return res.data;
     } catch (err) {
-      setBackendStatus(false);
+      setBackendStatusFromError(err);
       if (!MOCK_MODE) throw err;
       const notes = getStoredNotes();
       const note = notes.find((n) => n.id === noteId);
@@ -522,7 +526,7 @@ export const notesApi = {
       setBackendStatus(true);
       return { success: true };
     } catch (err) {
-      setBackendStatus(false);
+      setBackendStatusFromError(err);
       if (!MOCK_MODE) throw err;
       const notes = getStoredNotes();
       const note = notes.find((n) => n.id === noteId);
@@ -690,7 +694,7 @@ export const chatApi = {
         botBadge: message.senderId === 'AI_BOT' ? 'BOT' : undefined,
       }));
     } catch (err) {
-      setBackendStatus(false);
+      setBackendStatusFromError(err);
       if (!MOCK_MODE) throw err;
       return getStoredChat(room);
     }
@@ -716,7 +720,7 @@ const requestAiAnswer = async (question: string, context?: string): Promise<stri
     setBackendStatus(true);
     return response.data.answer;
   } catch (err) {
-    setBackendStatus(false);
+    setBackendStatusFromError(err);
     throw err;
   }
 };
@@ -730,7 +734,7 @@ const requestAiCommand = async (command: 'summarize' | 'tasks', payload: string)
     setBackendStatus(true);
     return response.data.result;
   } catch (err) {
-    setBackendStatus(false);
+    setBackendStatusFromError(err);
     throw err;
   }
 };

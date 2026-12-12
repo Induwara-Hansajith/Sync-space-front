@@ -353,51 +353,51 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
     <div className="w-full flex flex-col space-y-6">
       {/* Top Toolbar for inserting at beginning or when empty */}
       {canEdit && (
-        <div className="sticky top-0 z-20 flex flex-wrap items-center gap-1.5 rounded-lg border border-white/[0.07] bg-[#0a0e15]/95 p-2 shadow-2xl backdrop-blur-md">
+        <div className="sticky top-0 z-20 flex flex-wrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-discordOled/95 p-2 shadow-2xl backdrop-blur-md">
           <span className="hidden px-2 text-[11px] font-bold uppercase tracking-wider text-discordMuted sm:inline">
             Insert Block:
           </span>
           <button
             type="button"
             onClick={() => insertBlock('HEADING', -1)}
-            className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-[#111215] hover:bg-[#1a1c22] border border-[#202127] text-discordText hover:text-white transition"
+            className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-discordDark hover:bg-discordMid border border-white/10 text-discordText hover:text-white transition"
           >
             <Heading className="w-3.5 h-3.5 text-discordBlurple" /> Heading
           </button>
           <button
             type="button"
             onClick={() => insertBlock('PARAGRAPH', -1)}
-            className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-[#111215] hover:bg-[#1a1c22] border border-[#202127] text-discordText hover:text-white transition"
+            className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-discordDark hover:bg-discordMid border border-white/10 text-discordText hover:text-white transition"
           >
-            <AlignLeft className="w-3.5 h-3.5 text-blue-400" /> Text
+            <AlignLeft className="w-3.5 h-3.5 text-discordBlurple" /> Text
           </button>
           <button
             type="button"
             onClick={() => insertBlock('CHECKLIST', -1)}
-            className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-[#111215] hover:bg-[#1a1c22] border border-[#202127] text-discordText hover:text-white transition"
+            className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-discordDark hover:bg-discordMid border border-white/10 text-discordText hover:text-white transition"
           >
             <CheckSquare className="w-3.5 h-3.5 text-discordGreen" /> Checklist
           </button>
           <button
             type="button"
             onClick={() => insertBlock('CODE', -1)}
-            className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-[#111215] hover:bg-[#1a1c22] border border-[#202127] text-discordText hover:text-white transition"
+            className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-discordDark hover:bg-discordMid border border-white/10 text-discordText hover:text-white transition"
           >
             <Code2 className="w-3.5 h-3.5 text-discordYellow" /> Code
           </button>
           <button
             type="button"
             onClick={() => insertBlock('IMAGE', -1)}
-            className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-[#111215] hover:bg-[#1a1c22] border border-[#202127] text-discordText hover:text-white transition"
+            className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-discordDark hover:bg-discordMid border border-white/10 text-discordText hover:text-white transition"
           >
-            <ImageIcon className="w-3.5 h-3.5 text-pink-400" /> Image
+            <ImageIcon className="w-3.5 h-3.5 text-indigo-400" /> Image
           </button>
           <button
             type="button"
             onClick={() => insertBlock('DOCUMENT', -1)}
-            className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-[#111215] hover:bg-[#1a1c22] border border-[#202127] text-discordText hover:text-white transition"
+            className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-discordDark hover:bg-discordMid border border-white/10 text-discordText hover:text-white transition"
           >
-            <FileText className="w-3.5 h-3.5 text-purple-400" /> Document
+            <FileText className="w-3.5 h-3.5 text-indigo-300" /> Document
           </button>
         </div>
       )}
@@ -461,7 +461,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
                         onClick={() => insertBlock('PARAGRAPH', index)}
                         className="w-full px-2.5 py-1.5 text-xs text-left hover:bg-discordMid flex items-center gap-2 text-discordText hover:text-white"
                       >
-                        <AlignLeft className="w-3.5 h-3.5 text-blue-400" /> Paragraph
+                        <AlignLeft className="w-3.5 h-3.5 text-discordBlurple" /> Paragraph
                       </button>
                       <button
                         type="button"
@@ -482,14 +482,14 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
                         onClick={() => insertBlock('IMAGE', index)}
                         className="w-full px-2.5 py-1.5 text-xs text-left hover:bg-discordMid flex items-center gap-2 text-discordText hover:text-white"
                       >
-                        <ImageIcon className="w-3.5 h-3.5 text-pink-400" /> Image (+ Text)
+                        <ImageIcon className="w-3.5 h-3.5 text-indigo-400" /> Image (+ Text)
                       </button>
                       <button
                         type="button"
                         onClick={() => insertBlock('DOCUMENT', index)}
                         className="w-full px-2.5 py-1.5 text-xs text-left hover:bg-discordMid flex items-center gap-2 text-discordText hover:text-white"
                       >
-                        <FileText className="w-3.5 h-3.5 text-purple-400" /> Document (+ Text)
+                        <FileText className="w-3.5 h-3.5 text-indigo-300" /> Document (+ Text)
                       </button>
                     </div>
                   )}
@@ -584,7 +584,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
                   }`}
                 />
                 {slashMenu?.blockId === block.id && (
-                  <div role="menu" aria-label="Insert a block" className="absolute left-0 top-full z-40 mt-1 w-52 rounded-xl border border-white/10 bg-[#151a25]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                  <div role="menu" aria-label="Insert a block" className="absolute left-0 top-full z-40 mt-1 w-52 rounded-xl border border-white/10 bg-discordMid/95 p-1.5 shadow-2xl backdrop-blur-xl">
                     {SLASH_COMMANDS
                       .filter((command) => command.label.toLowerCase().startsWith(slashMenu.query))
                       .map((command) => (
@@ -691,7 +691,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
             {/* 5. IMAGE (Inline with editable caption + Upload + Lightbox) */}
             {block.type === 'IMAGE' && (
               <div className="space-y-2">
-                <div className="relative group/img rounded-lg overflow-hidden border border-[#1c1d22] bg-[#050506] max-h-96 flex items-center justify-center">
+                <div className="relative group/img rounded-lg overflow-hidden border border-white/10 bg-discordOled max-h-96 flex items-center justify-center">
                   <img
                     src={block.metadata?.url || 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1200&q=80'}
                     alt={block.metadata?.caption || 'Note attachment preview'}
@@ -727,7 +727,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
                         className="p-1 hover:text-white rounded hover:bg-white/10 text-discordMuted transition flex items-center gap-1 text-[11px]"
                         title="Enter Image URL"
                       >
-                        <Link2 className="w-3.5 h-3.5 text-blue-400" />
+                        <Link2 className="w-3.5 h-3.5 text-discordBlurple" />
                         <span className="text-[10px]">URL</span>
                       </button>
                     )}
@@ -749,13 +749,13 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
 
                 {/* Optional URL editor input if toggled */}
                 {editingImageUrlBlockId === block.id && canEdit && (
-                  <div className="p-2 bg-[#09090b] rounded-lg border border-[#1c1d22] flex gap-2 animate-fadeIn">
+                  <div className="p-2 bg-discordMid rounded-lg border border-white/10 flex gap-2 animate-fadeIn">
                     <input
                       type="url"
                       placeholder="Paste image URL..."
                       value={imageUrlInput}
                       onChange={(e) => setImageUrlInput(e.target.value)}
-                      className="flex-1 bg-black border border-[#1c1d22] rounded px-2.5 py-1 text-xs text-white outline-none"
+                      className="flex-1 bg-discordOled border border-white/10 rounded px-2.5 py-1 text-xs text-white outline-none"
                     />
                     <button
                       type="button"
@@ -792,7 +792,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
             {/* 6. DOCUMENT (Inline File Card with details & download action) */}
             {block.type === 'DOCUMENT' && (
               <div className="space-y-2">
-                <div className="flex items-center justify-between p-3.5 rounded-lg border border-[#1c1d22] bg-[#08080a] hover:bg-[#0d0e11] transition group/doc">
+                <div className="flex items-center justify-between p-3.5 rounded-lg border border-white/10 bg-discordOled hover:bg-discordDark transition group/doc">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-lg bg-discordBlurple/20 text-discordBlurple flex items-center justify-center shrink-0">
                     <FileText className="w-5 h-5" />
@@ -800,7 +800,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-white truncate flex items-center gap-2">
                       <span>{block.metadata?.fileName || 'No document attached'}</span>
-                      <span className="text-[10px] uppercase font-mono px-1.5 py-0.2 rounded bg-[#111215] text-discordMuted border border-[#1c1d22]">
+                      <span className="text-[10px] uppercase font-mono px-1.5 py-0.2 rounded bg-discordDark text-discordMuted border border-white/10">
                         {block.metadata?.fileSize || 'No file'}
                       </span>
                     </div>
@@ -812,7 +812,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
 
                 <div className="flex items-center gap-2 shrink-0">
                   {canEdit && (
-                    <label className="px-3 py-1.5 rounded bg-[#111215] hover:bg-[#1a1c22] border border-[#1c1d22] hover:border-discordBlurple text-xs font-medium text-white flex items-center gap-1.5 transition shadow-sm cursor-pointer">
+                    <label className="px-3 py-1.5 rounded bg-discordDark hover:bg-discordMid border border-white/10 hover:border-discordBlurple text-xs font-medium text-white flex items-center gap-1.5 transition shadow-sm cursor-pointer">
                       <Upload className="w-3.5 h-3.5 text-discordBlurple" />
                       <span>Upload</span>
                       <input
@@ -827,7 +827,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
                     type="button"
                     onClick={() => handleDownloadDocument(block)}
                     disabled={!block.metadata?.downloadUrl}
-                    className="px-3 py-1.5 rounded bg-[#111215] hover:bg-[#1a1c22] border border-[#1c1d22] hover:border-discordBlurple text-xs font-medium text-white flex items-center gap-1.5 transition shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="px-3 py-1.5 rounded bg-discordDark hover:bg-discordMid border border-white/10 hover:border-discordBlurple text-xs font-medium text-white flex items-center gap-1.5 transition shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Download className="w-3.5 h-3.5 text-discordBlurple" />
                     <span>Download</span>
@@ -959,7 +959,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
                   value={newCommentText}
                   onChange={(e) => setNewCommentText(e.target.value)}
                   placeholder="Add a comment to this note..."
-                  className="flex-1 bg-[#08080a] border border-[#1c1d22] focus:border-discordBlurple rounded px-3 py-2 text-xs text-white placeholder-discordMuted/50 outline-none"
+                  className="flex-1 bg-discordOled border border-white/10 focus:border-discordBlurple rounded px-3 py-2 text-xs text-white placeholder-discordMuted/50 outline-none"
                 />
                 <button
                   type="submit"

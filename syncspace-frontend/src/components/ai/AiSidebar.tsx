@@ -145,7 +145,7 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
   };
 
   return (
-    <aside className="flex h-full min-h-0 w-full flex-col border-l border-white/[0.07] bg-[#10141d]">
+    <aside className="flex h-full min-h-0 w-full flex-col border-l border-white/[0.08] bg-discordDark">
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-white/[0.06] px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-400/15 text-indigo-300">
@@ -201,7 +201,7 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
             className={`rounded-xl border p-3 ${
               message.sender === 'USER'
                 ? 'ml-5 border-indigo-300/15 bg-indigo-300/[0.07]'
-                : 'mr-1 border-white/[0.07] bg-[#151b27]'
+                : 'mr-1 border-white/[0.08] bg-discordMid'
             }`}
           >
             <div className="mb-2 flex items-center justify-between">
@@ -242,7 +242,7 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
       </div>
 
       <form onSubmit={handleAskQuestion} className="shrink-0 border-t border-white/[0.06] p-3">
-        <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[#0b0f17] px-3 py-1.5 focus-within:border-indigo-300/40">
+        <div className="flex items-center gap-2 rounded-xl border border-white/[0.1] bg-discordBlack px-3 py-1.5 focus-within:border-indigo-300/50">
           <input
             value={inputQuestion}
             onChange={(event) => setInputQuestion(event.target.value)}

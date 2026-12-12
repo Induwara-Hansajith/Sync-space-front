@@ -22,7 +22,7 @@ interface ServerRailProps {
 }
 
 export const ServerRail: React.FC<ServerRailProps> = ({ servers, activeServerId, onSelect, onOpenWorkspaceManager }) => (
-  <nav aria-label="Workspaces" className="flex h-full w-[72px] shrink-0 flex-col items-center gap-3 border-r border-white/[0.06] bg-[#090c12] py-3">
+  <nav aria-label="Workspaces" className="flex h-full w-[72px] shrink-0 flex-col items-center gap-3 border-r border-white/[0.08] bg-discordOled py-3">
     <div className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto">
       {servers.map((server) => {
         const selected = server.id === activeServerId;
@@ -37,7 +37,7 @@ export const ServerRail: React.FC<ServerRailProps> = ({ servers, activeServerId,
             className={`group relative flex h-12 w-12 shrink-0 items-center justify-center text-lg font-black text-white shadow-lg transition-all duration-150 hover:rounded-[14px] ${
               selected
                 ? 'rounded-[14px] bg-gradient-to-br from-indigo-400 to-violet-600 shadow-indigo-950/30'
-                : 'rounded-[17px] bg-[#141a26] text-slate-300 hover:bg-[#1a2231]'
+                : 'rounded-[17px] bg-discordDark text-slate-300 hover:bg-discordMid'
             }`}
           >
             <span className={`absolute -left-[13px] w-1 rounded-r-full bg-white transition-all ${selected ? 'h-7' : 'h-0 group-hover:h-4'}`} />
@@ -51,7 +51,7 @@ export const ServerRail: React.FC<ServerRailProps> = ({ servers, activeServerId,
       onClick={onOpenWorkspaceManager}
       title="Create or join a workspace"
       aria-label="Create or join a workspace"
-      className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#10151e] text-emerald-300 transition hover:rounded-[14px] hover:bg-emerald-400/10"
+      className="flex h-11 w-11 items-center justify-center rounded-2xl bg-discordDark text-amber-200 transition hover:rounded-[14px] hover:bg-amber-400/10"
     >
       <Plus className="h-5 w-5" />
     </button>
@@ -140,7 +140,7 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
   };
 
   return (
-    <aside className="flex h-full w-[256px] shrink-0 flex-col border-r border-white/[0.06] bg-[#10141d]">
+    <aside className="flex h-full w-[256px] shrink-0 flex-col border-r border-white/[0.08] bg-discordDark">
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-white/[0.06] px-4">
         <button
           type="button"
@@ -190,16 +190,19 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
                 {group.type === 'TEXT' && textCategories.map((category) => {
                   const categoryChannels = channelsByType.TEXT.filter((channel) => channel.category === category);
                   const key = `text-category:${category}`;
+                  const showCategoryLabel = category.trim().toUpperCase() !== group.title;
                   return (
                     <div key={key} className="pt-1">
-                      <button
-                        type="button"
-                        onClick={() => toggleCollapsed(key)}
-                        className="flex w-full items-center gap-1.5 px-1.5 py-1 text-[10px] font-medium text-slate-600 hover:text-slate-400"
-                      >
-                        {collapsed.includes(key) ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                        <span className="truncate">{category.toUpperCase()}</span>
-                      </button>
+                      {showCategoryLabel && (
+                        <button
+                          type="button"
+                          onClick={() => toggleCollapsed(key)}
+                          className="flex w-full items-center gap-1.5 px-1.5 py-1 text-[10px] font-medium text-slate-600 hover:text-slate-400"
+                        >
+                          {collapsed.includes(key) ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                          <span className="truncate">{category.toUpperCase()}</span>
+                        </button>
+                      )}
                       {!collapsed.includes(key) && categoryChannels.map(channelButton)}
                     </div>
                   );
@@ -255,7 +258,7 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
 
       <div className="relative shrink-0 border-t border-white/[0.06] p-2.5">
         {showNotifications && (
-          <div className="absolute bottom-full left-2 right-2 mb-2 rounded-xl border border-white/10 bg-[#171d29] p-3 shadow-2xl">
+          <div className="absolute bottom-full left-2 right-2 mb-2 rounded-xl border border-white/10 bg-discordMid p-3 shadow-2xl">
             <div className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-200">
               Notifications
               <button type="button" aria-label="Close notifications" onClick={() => setShowNotifications(false)}><X className="h-3.5 w-3.5 text-slate-500" /></button>
@@ -266,7 +269,7 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
         <div className="flex items-center gap-2 rounded-xl bg-white/[0.035] p-2">
           <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full bg-indigo-500/30 text-center text-xs font-bold leading-8 text-indigo-100">
             {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : user.displayName.slice(0, 1).toUpperCase()}
-            <span className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#151a24] ${user.status === 'ONLINE' ? 'bg-emerald-400' : user.status === 'IDLE' ? 'bg-amber-300' : user.status === 'DND' ? 'bg-rose-400' : 'bg-slate-500'}`} />
+            <span className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-discordDark ${user.status === 'ONLINE' ? 'bg-emerald-400' : user.status === 'IDLE' ? 'bg-amber-300' : user.status === 'DND' ? 'bg-rose-400' : 'bg-slate-500'}`} />
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-xs font-semibold text-slate-100">{user.displayName}</div>
@@ -378,7 +381,7 @@ export const WorkspaceManagerNotice: React.FC<WorkspaceManagerNoticeProps> = ({
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="workspace-manager-title">
-      <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#111722] p-5 shadow-2xl">
+      <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-discordDark p-5 shadow-2xl">
         <div className="mb-4 flex items-start justify-between">
           <div>
             <h2 id="workspace-manager-title" className="text-base font-semibold text-white">Workspaces</h2>
@@ -416,11 +419,11 @@ export const WorkspaceManagerNotice: React.FC<WorkspaceManagerNoticeProps> = ({
             <h3 className="mb-3 text-sm font-semibold text-slate-100">Create a workspace</h3>
             <label className="mb-2 block text-[11px] text-slate-400">
               Name
-              <input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2 text-xs text-white outline-none focus:border-indigo-400/50" />
+              <input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-discordBlack px-3 py-2 text-xs text-white outline-none focus:border-indigo-400/50" />
             </label>
             <label className="mb-3 block text-[11px] text-slate-400">
               Description
-              <textarea maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} rows={2} className="mt-1 w-full resize-none rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2 text-xs text-white outline-none focus:border-indigo-400/50" />
+              <textarea maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} rows={2} className="mt-1 w-full resize-none rounded-lg border border-white/10 bg-discordBlack px-3 py-2 text-xs text-white outline-none focus:border-indigo-400/50" />
             </label>
             <button disabled={busy} className="w-full rounded-lg bg-indigo-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400 disabled:opacity-50">Create workspace</button>
           </form>
@@ -429,7 +432,7 @@ export const WorkspaceManagerNotice: React.FC<WorkspaceManagerNoticeProps> = ({
             <h3 className="mb-3 text-sm font-semibold text-slate-100">Join a workspace</h3>
             <label className="mb-3 block text-[11px] text-slate-400">
               Invite code or link
-              <input required maxLength={256} value={inviteCode} onChange={(event) => setInviteCode(event.target.value)} placeholder="Paste an invite code" className="mt-1 w-full rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2 text-xs text-white outline-none focus:border-indigo-400/50" />
+              <input required maxLength={256} value={inviteCode} onChange={(event) => setInviteCode(event.target.value)} placeholder="Paste an invite code" className="mt-1 w-full rounded-lg border border-white/10 bg-discordBlack px-3 py-2 text-xs text-white outline-none focus:border-indigo-400/50" />
             </label>
             <button disabled={busy} className="mt-7 w-full rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.1] disabled:opacity-50">Join workspace</button>
           </form>
@@ -467,8 +470,8 @@ export const WorkspaceManagerNotice: React.FC<WorkspaceManagerNoticeProps> = ({
             )}
             {canManage && (
               <form onSubmit={submitTextChannel} className="mt-3 flex flex-wrap gap-2 border-t border-white/[0.06] pt-3">
-                <input required maxLength={100} value={channelName} onChange={(event) => setChannelName(event.target.value)} placeholder="New text channel" className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2 text-xs text-white outline-none focus:border-indigo-400/50" />
-                <input maxLength={100} value={channelCategory} onChange={(event) => setChannelCategory(event.target.value)} aria-label="Channel category" className="w-28 rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2 text-xs text-white outline-none focus:border-indigo-400/50" />
+                <input required maxLength={100} value={channelName} onChange={(event) => setChannelName(event.target.value)} placeholder="New text channel" className="min-w-0 flex-1 rounded-lg border border-white/10 bg-discordBlack px-3 py-2 text-xs text-white outline-none focus:border-indigo-400/50" />
+                <input maxLength={100} value={channelCategory} onChange={(event) => setChannelCategory(event.target.value)} aria-label="Channel category" className="w-28 rounded-lg border border-white/10 bg-discordBlack px-3 py-2 text-xs text-white outline-none focus:border-indigo-400/50" />
                 <button disabled={busy} className="rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2 text-xs text-slate-200 hover:bg-white/[0.1] disabled:opacity-50">Add text channel</button>
               </form>
             )}

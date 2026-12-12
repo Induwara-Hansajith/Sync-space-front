@@ -96,16 +96,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
   };
 
   return (
-    <div className="min-h-screen w-full bg-black flex items-center justify-center p-4 selection:bg-discordBlurple selection:text-white relative overflow-hidden">
+    <div className="min-h-screen w-full bg-discordBlack flex items-center justify-center p-4 selection:bg-discordBlurple selection:text-white relative overflow-hidden">
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-discordBlurple/10 rounded-full blur-[160px]" />
-        <div className="absolute -top-32 -left-32 w-80 h-80 bg-purple-900/15 rounded-full blur-3xl" />
-        <div className="absolute -bottom-32 -right-32 w-80 h-80 bg-cyan-900/10 rounded-full blur-3xl" />
+        <div className="absolute -top-32 -left-32 w-80 h-80 bg-[#a34054]/15 rounded-full blur-3xl" />
+        <div className="absolute -bottom-32 -right-32 w-80 h-80 bg-[#ed9e59]/10 rounded-full blur-3xl" />
       </div>
 
-      <div className="relative w-full max-w-md bg-[#0f1012] rounded-xl shadow-2xl border border-[#202226] p-8 text-discordText">
+      <div className="relative w-full max-w-md bg-discordDark rounded-xl shadow-2xl border border-white/10 p-8 text-discordText">
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl overflow-hidden mb-3 shadow-2xl shadow-black border border-white/10 bg-black p-0.5">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl overflow-hidden mb-3 shadow-2xl shadow-black border border-white/10 bg-discordDark p-0.5">
             <img src="/logo.jpg" alt="Sync-Space Logo" className="w-full h-full object-cover rounded-[14px]" />
           </div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Welcome to Sync-Space</h1>
@@ -122,7 +122,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
           </div>
         )}
         {notice && !error && (
-          <div role="status" className="mb-4 rounded border border-discordBlurple/40 bg-discordBlurple/10 px-3 py-2 text-sm text-blue-200">
+          <div role="status" className="mb-4 rounded border border-discordBlurple/40 bg-discordBlurple/10 px-3 py-2 text-sm text-discordText">
             {notice}
           </div>
         )}

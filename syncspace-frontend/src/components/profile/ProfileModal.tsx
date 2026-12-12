@@ -220,7 +220,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
             title="Click to Change Display Picture (DP)"
           >
             <div
-              className="w-20 h-20 rounded-full border-4 border-[#0d0e11] flex items-center justify-center text-2xl font-bold text-white shadow-2xl overflow-hidden relative"
+              className="w-20 h-20 rounded-full border-4 border-discordDark flex items-center justify-center text-2xl font-bold text-white shadow-2xl overflow-hidden relative"
               style={{ backgroundColor: avatarUrl ? undefined : avatarColor }}
             >
               {avatarUrl ? (
@@ -237,7 +237,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
             </div>
 
             <div
-              className={`absolute bottom-1 right-1 w-5 h-5 rounded-full border-2 border-[#0d0e11] ${getStatusDot(
+              className={`absolute bottom-1 right-1 w-5 h-5 rounded-full border-2 border-discordDark ${getStatusDot(
                 status
               )}`}
             />
@@ -309,7 +309,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
               <button
                 type="button"
                 onClick={() => avatarFileInputRef.current?.click()}
-                className="px-3 py-1.5 bg-[#0a0a0c] hover:bg-[#141518] border border-[#1c1d22] text-xs font-medium text-white rounded flex items-center gap-1.5 transition shrink-0 shadow-sm"
+                className="px-3 py-1.5 bg-discordOled hover:bg-discordMid border border-white/10 text-xs font-medium text-white rounded flex items-center gap-1.5 transition shrink-0 shadow-sm"
               >
                 <Upload className="w-3.5 h-3.5 text-discordBlurple" />
                 <span>Upload Photo</span>
@@ -317,7 +317,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
               <button
                 type="button"
                 onClick={() => setAvatarUrl('/logo.jpg')}
-                className="px-2.5 py-1.5 bg-[#0a0a0c] hover:bg-[#141518] border border-[#1c1d22] text-xs font-medium text-white rounded flex items-center gap-1.5 transition shrink-0 shadow-sm"
+                className="px-2.5 py-1.5 bg-discordOled hover:bg-discordMid border border-white/10 text-xs font-medium text-white rounded flex items-center gap-1.5 transition shrink-0 shadow-sm"
                 title="Use Sync-Space Logo as DP"
               >
                 <img src="/logo.jpg" alt="Logo" className="w-3.5 h-3.5 rounded-full object-cover" />
@@ -330,7 +330,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
                   placeholder="Or paste DP image URL..."
                   value={avatarUrl}
                   onChange={(e) => setAvatarUrl(e.target.value)}
-                  className="w-full bg-black border border-[#1c1d22] focus:border-discordBlurple rounded pl-8 pr-2.5 py-1.5 text-xs text-white placeholder-discordMuted/50 outline-none"
+                  className="w-full bg-discordOled border border-white/10 focus:border-discordBlurple rounded pl-8 pr-2.5 py-1.5 text-xs text-white placeholder-discordMuted/50 outline-none"
                 />
               </div>
             </div>
@@ -379,7 +379,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
                   onClick={() => setBannerUrl(preset.url)}
                   className={`relative h-12 rounded-lg overflow-hidden border transition group/b ${bannerUrl === preset.url
                       ? 'border-discordBlurple ring-2 ring-discordBlurple/40'
-                      : 'border-[#1c1d22] hover:border-discordBlurple/60'
+                      : 'border-white/10 hover:border-discordBlurple/60'
                     }`}
                   title={preset.name}
                 >
@@ -401,7 +401,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
               <button
                 type="button"
                 onClick={() => bannerFileInputRef.current?.click()}
-                className="px-3 py-1.5 bg-[#0a0a0c] hover:bg-[#141518] border border-[#1c1d22] text-xs font-medium text-white rounded flex items-center gap-1.5 transition shrink-0"
+                className="px-3 py-1.5 bg-discordOled hover:bg-discordMid border border-white/10 text-xs font-medium text-white rounded flex items-center gap-1.5 transition shrink-0"
               >
                 <Upload className="w-3.5 h-3.5 text-discordBlurple" />
                 <span>Upload Image</span>
@@ -413,7 +413,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
                   placeholder="Or paste banner image URL..."
                   value={bannerUrl}
                   onChange={(e) => setBannerUrl(e.target.value)}
-                  className="w-full bg-black border border-[#1c1d22] focus:border-discordBlurple rounded pl-8 pr-2.5 py-1.5 text-xs text-white placeholder-discordMuted/50 outline-none"
+                  className="w-full bg-discordOled border border-white/10 focus:border-discordBlurple rounded pl-8 pr-2.5 py-1.5 text-xs text-white placeholder-discordMuted/50 outline-none"
                 />
               </div>
             </div>

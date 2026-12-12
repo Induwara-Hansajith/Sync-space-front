@@ -63,7 +63,7 @@ class WebSocketService {
       };
 
       this.client.onWebSocketClose = () => {
-        this.setStatus('DISCONNECTED');
+        this.setStatus(this.client?.active ? 'CONNECTING' : 'DISCONNECTED');
       };
 
       this.client.onWebSocketError = () => {

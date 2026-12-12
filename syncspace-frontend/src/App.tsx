@@ -582,7 +582,7 @@ export const App: React.FC = () => {
 
   if (isAuthLoading) {
     return (
-      <div className="flex h-[100dvh] items-center justify-center bg-[#0b0e14] text-sm text-slate-400">
+      <div className="flex h-[100dvh] items-center justify-center bg-discordBlack text-sm text-slate-300">
         <div className="flex items-center gap-3"><span className="h-2 w-2 animate-pulse rounded-full bg-indigo-300" /> Connecting to SyncSpace…</div>
       </div>
     );
@@ -596,7 +596,7 @@ export const App: React.FC = () => {
     : option);
 
   return (
-    <div className="grid h-[100dvh] w-full grid-cols-[72px_256px_minmax(0,1fr)] overflow-hidden bg-[#0b0e14] text-slate-200 max-[720px]:grid-cols-[minmax(0,1fr)]">
+    <div className="grid h-[100dvh] w-full grid-cols-[72px_256px_minmax(0,1fr)] overflow-hidden bg-discordBlack text-slate-200 max-[720px]:grid-cols-[minmax(0,1fr)]">
       <div className="max-[720px]:hidden">
         <ServerRail
           servers={workspaces}
@@ -622,7 +622,7 @@ export const App: React.FC = () => {
               onOpenWorkspaceManager={() => setIsWorkspaceManagerOpen(true)}
             />
         ) : (
-          <aside className="flex h-full w-[256px] flex-col border-r border-white/[0.06] bg-[#10141d] p-4">
+          <aside className="flex h-full w-[256px] flex-col border-r border-white/[0.08] bg-discordDark p-4">
             <p className="text-sm font-semibold text-slate-200">No workspace selected</p>
             <p className="mt-2 text-xs leading-relaxed text-slate-500">Create a workspace or join one with an invite to get started.</p>
             <button type="button" onClick={() => setIsWorkspaceManagerOpen(true)} className="mt-4 rounded-lg bg-indigo-500 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-400">Create or join</button>
@@ -634,7 +634,7 @@ export const App: React.FC = () => {
         className={`workspace-stage relative grid h-full min-h-0 min-w-0 overflow-hidden ${isAiOpen ? 'workspace-ai-open' : ''}`}
         style={{ gridTemplateColumns: `minmax(0, 1fr) ${isAiOpen ? '350px' : '0px'}` }}
       >
-        <header className="col-span-full flex h-12 min-w-0 items-center justify-between gap-3 border-b border-white/[0.07] bg-[#0d1119] px-3 sm:px-5">
+        <header className="col-span-full flex h-12 min-w-0 items-center justify-between gap-3 border-b border-white/[0.09] bg-discordOled px-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-2 text-xs">
             <button type="button" onClick={() => setIsMobileNavOpen(true)} aria-label="Open channel navigation" className="mr-1 rounded-md p-1 text-slate-400 hover:bg-white/[0.06] hover:text-white min-[721px]:hidden">
               <Menu className="h-4 w-4" />
@@ -658,15 +658,15 @@ export const App: React.FC = () => {
               <ServerIcon className="h-3 w-3" />
               Gateway {isBackendLive === true ? 'Live' : isBackendLive === false ? isMockMode ? 'Mock' : 'Offline' : '…'}
             </div>
-            <div title={`Chat transport: ${wsStatus.toLowerCase()}`} className={`hidden items-center gap-1 rounded-full border px-2 py-1 font-mono text-[9px] lg:flex ${wsStatus === 'CONNECTED' ? 'border-emerald-300/15 bg-emerald-300/[0.05] text-emerald-200' : 'border-white/[0.08] bg-white/[0.025] text-slate-500'}`}>
+            <div title={`Chat transport: ${wsStatus.toLowerCase()}`} className={`hidden items-center gap-1 rounded-full border px-2 py-1 font-mono text-[9px] lg:flex ${wsStatus === 'CONNECTED' ? 'border-emerald-300/15 bg-emerald-300/[0.05] text-emerald-200' : wsStatus === 'ERROR' ? 'border-rose-300/20 bg-rose-300/[0.06] text-rose-100' : 'border-amber-300/20 bg-amber-300/[0.05] text-amber-100'}`}>
               {wsStatus === 'CONNECTED' ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-              STOMP {wsStatus === 'CONNECTED' ? 'Live' : wsStatus === 'CONNECTING' ? 'Connecting' : 'Idle'}
+              STOMP {wsStatus === 'CONNECTED' ? 'Live' : wsStatus === 'CONNECTING' ? 'Reconnecting' : wsStatus === 'ERROR' ? 'Unavailable' : 'Offline'}
             </div>
             {activeNote && activeChannel && activeChannel.type !== 'TEXT' && (
               <>
                 <div className="hidden items-center -space-x-2 lg:flex" aria-label="Note collaborators">
                   {activeNote.collaborators.slice(0, 3).map((collaborator) => (
-                    <span key={collaborator.userId} title={collaborator.displayName} className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#0d1119] bg-indigo-400/25 text-[9px] font-semibold text-indigo-100">
+                    <span key={collaborator.userId} title={collaborator.displayName} className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-discordOled bg-indigo-400/25 text-[9px] font-semibold text-indigo-100">
                       {collaborator.displayName.slice(0, 1).toUpperCase()}
                     </span>
                   ))}
@@ -787,7 +787,7 @@ export const App: React.FC = () => {
                   onSelect={handleSelectWorkspace}
                   onOpenWorkspaceManager={() => setIsWorkspaceManagerOpen(true)}
                 />
-                <aside className="flex h-full w-[256px] flex-col border-r border-white/[0.06] bg-[#10141d] p-4">
+                <aside className="flex h-full w-[256px] flex-col border-r border-white/[0.08] bg-discordDark p-4">
                   <p className="text-sm font-semibold text-slate-200">No workspace selected</p>
                   <button type="button" onClick={() => setIsWorkspaceManagerOpen(true)} className="mt-4 rounded-lg bg-indigo-500 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-400">Create or join</button>
                 </aside>
@@ -798,7 +798,7 @@ export const App: React.FC = () => {
       )}
 
       {toastMessage && (
-        <div role="status" aria-live="polite" className="fixed bottom-5 left-1/2 z-[120] -translate-x-1/2 rounded-xl border border-white/10 bg-[#171d29]/95 px-4 py-2.5 text-xs text-slate-200 shadow-2xl backdrop-blur-xl">
+        <div role="status" aria-live="polite" className="fixed bottom-5 left-1/2 z-[120] -translate-x-1/2 rounded-xl border border-white/10 bg-discordMid/95 px-4 py-2.5 text-xs text-slate-100 shadow-2xl backdrop-blur-xl">
           {toastMessage}
         </div>
       )}
