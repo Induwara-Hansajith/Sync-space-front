@@ -1,0 +1,489 @@
+import React, { FormEvent, useEffect, useMemo, useState } from 'react';
+import {
+  Bell,
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  Hash,
+  LogOut,
+  Plus,
+  Settings,
+  Sparkles,
+  Users,
+  X,
+} from 'lucide-react';
+import { Channel, Note, Server, User, WorkspaceInvite } from '../../types';
+
+interface ServerRailProps {
+  servers: Server[];
+  activeServerId: string;
+  onSelect: (server: Server) => void;
+  onOpenWorkspaceManager: () => void;
+}
+
+export const ServerRail: React.FC<ServerRailProps> = ({ servers, activeServerId, onSelect, onOpenWorkspaceManager }) => (
+  <nav aria-label="Workspaces" className="flex h-full w-[72px] shrink-0 flex-col items-center gap-3 border-r border-white/[0.06] bg-[#090c12] py-3">
+    <div className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto">
+      {servers.map((server) => {
+        const selected = server.id === activeServerId;
+        return (
+          <button
+            key={server.id}
+            type="button"
+            onClick={() => onSelect(server)}
+            title={`${server.name} · ${server.memberCount} members`}
+            aria-label={`Open ${server.name}`}
+            aria-current={selected ? 'page' : undefined}
+            className={`group relative flex h-12 w-12 shrink-0 items-center justify-center text-lg font-black text-white shadow-lg transition-all duration-150 hover:rounded-[14px] ${
+              selected
+                ? 'rounded-[14px] bg-gradient-to-br from-indigo-400 to-violet-600 shadow-indigo-950/30'
+                : 'rounded-[17px] bg-[#141a26] text-slate-300 hover:bg-[#1a2231]'
+            }`}
+          >
+            <span className={`absolute -left-[13px] w-1 rounded-r-full bg-white transition-all ${selected ? 'h-7' : 'h-0 group-hover:h-4'}`} />
+            <span>{server.name.slice(0, 1).toUpperCase()}</span>
+          </button>
+        );
+      })}
+    </div>
+    <button
+      type="button"
+      onClick={onOpenWorkspaceManager}
+      title="Create or join a workspace"
+      aria-label="Create or join a workspace"
+      className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#10151e] text-emerald-300 transition hover:rounded-[14px] hover:bg-emerald-400/10"
+    >
+      <Plus className="h-5 w-5" />
+    </button>
+    <div className="mt-auto flex flex-col items-center gap-2 pb-1">
+      <span className="h-px w-8 bg-white/10" />
+      <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-400/10 text-indigo-200">
+        <Sparkles className="h-4 w-4" />
+      </div>
+    </div>
+  </nav>
+);
+
+interface ChannelSidebarProps {
+  server: Server;
+  channels: Channel[];
+  activeChannelId: string;
+  notes: Note[];
+  user: User;
+  isLoading: boolean;
+  onSelectChannel: (channel: Channel) => void;
+  onCreateNote: () => void;
+  onOpenProfile: () => void;
+  onLogout: () => void;
+  onOpenWorkspaceManager: () => void;
+}
+
+const CHANNEL_GROUPS = [
+  { title: 'TEXT CHANNELS', type: 'TEXT' },
+  { title: 'NOTE CHANNELS', type: 'NOTE' },
+] as const;
+
+export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
+  server,
+  channels,
+  activeChannelId,
+  notes,
+  user,
+  isLoading,
+  onSelectChannel,
+  onCreateNote,
+  onOpenProfile,
+  onLogout,
+  onOpenWorkspaceManager,
+}) => {
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const channelsByType = useMemo(
+    () => ({
+      TEXT: channels.filter((channel) => channel.type === 'TEXT'),
+      NOTE: channels.filter((channel) => channel.type === 'NOTE'),
+      SHARED_DOC: channels.filter((channel) => channel.type === 'SHARED_DOC'),
+    }),
+    [channels]
+  );
+  const noteCategories = useMemo(
+    () => [...new Set(channelsByType.NOTE.map((channel) => channel.category))],
+    [channelsByType.NOTE]
+  );
+  const textCategories = useMemo(
+    () => [...new Set(channelsByType.TEXT.map((channel) => channel.category))],
+    [channelsByType.TEXT]
+  );
+  const toggleCollapsed = (key: string) => {
+    setCollapsed((current) => current.includes(key) ? current.filter((entry) => entry !== key) : [...current, key]);
+  };
+
+  const channelButton = (channel: Channel) => {
+    const selected = channel.id === activeChannelId;
+    return (
+      <button
+        key={channel.id}
+        type="button"
+        onClick={() => onSelectChannel(channel)}
+        title={channel.name}
+        className={`group flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
+          selected ? 'bg-indigo-400/10 text-white' : 'text-slate-400 hover:bg-white/[0.045] hover:text-slate-200'
+        }`}
+      >
+        {channel.type === 'TEXT' ? <Hash className={`h-4 w-4 shrink-0 ${selected ? 'text-indigo-300' : 'text-slate-500'}`} /> : <BookOpen className={`h-4 w-4 shrink-0 ${selected ? 'text-indigo-300' : 'text-slate-500'}`} />}
+        <span className="min-w-0 flex-1 truncate">{channel.name}</span>
+        {channel.type !== 'TEXT' && (
+          <span className="hidden text-[10px] text-slate-600 group-hover:block">{notes.find((note) => note.id === channel.noteId)?.blocks.length}</span>
+        )}
+      </button>
+    );
+  };
+
+  return (
+    <aside className="flex h-full w-[256px] shrink-0 flex-col border-r border-white/[0.06] bg-[#10141d]">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-white/[0.06] px-4">
+        <button
+          type="button"
+          onClick={onOpenWorkspaceManager}
+          className="flex min-w-0 items-center gap-2 text-left"
+          title="Workspace options"
+        >
+          <span className="truncate text-[13px] font-semibold tracking-wide text-slate-100">{server.name}</span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" />
+        </button>
+        <button
+          type="button"
+          onClick={onOpenWorkspaceManager}
+          aria-label="Workspace settings and invitations"
+          title="Workspace settings and invitations"
+          className="rounded-md p-1.5 text-slate-500 transition hover:bg-white/[0.06] hover:text-slate-200"
+        >
+          <Users className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 py-4">
+        {CHANNEL_GROUPS.map((group) => (
+          <section key={group.type} className="mb-5">
+            <div className="mb-1 flex w-full items-center px-1.5 py-1">
+              <button
+                type="button"
+                onClick={() => toggleCollapsed(group.title)}
+                className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[10px] font-bold tracking-[0.13em] text-slate-500 transition hover:text-slate-300"
+              >
+                {collapsed.includes(group.title) ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                <span>{group.title}</span>
+              </button>
+              {group.type === 'NOTE' && (server.role === 'OWNER' || server.role === 'ADMIN') && (
+                <button
+                  type="button"
+                  aria-label="Create a note channel"
+                  onClick={onCreateNote}
+                  className="ml-auto rounded p-0.5 text-slate-600 hover:bg-white/10 hover:text-white"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            {!collapsed.includes(group.title) && (
+              <div className="space-y-0.5">
+                {group.type === 'TEXT' && textCategories.map((category) => {
+                  const categoryChannels = channelsByType.TEXT.filter((channel) => channel.category === category);
+                  const key = `text-category:${category}`;
+                  return (
+                    <div key={key} className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => toggleCollapsed(key)}
+                        className="flex w-full items-center gap-1.5 px-1.5 py-1 text-[10px] font-medium text-slate-600 hover:text-slate-400"
+                      >
+                        {collapsed.includes(key) ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                        <span className="truncate">{category.toUpperCase()}</span>
+                      </button>
+                      {!collapsed.includes(key) && categoryChannels.map(channelButton)}
+                    </div>
+                  );
+                })}
+                {group.type === 'NOTE' && isLoading && (
+                  <div className="space-y-2 px-2 py-2" aria-label="Loading note channels">
+                    {[1, 2, 3].map((item) => <div key={item} className="h-7 animate-pulse rounded-md bg-white/[0.045]" />)}
+                  </div>
+                )}
+                {group.type === 'NOTE' && !isLoading && noteCategories.map((category) => {
+                  const categoryChannels = channelsByType.NOTE.filter((channel) => channel.category === category);
+                  const key = `category:${category}`;
+                  return (
+                    <div key={key} className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => toggleCollapsed(key)}
+                        className="flex w-full items-center gap-1.5 px-1.5 py-1 text-[10px] font-medium text-slate-600 hover:text-slate-400"
+                      >
+                        {collapsed.includes(key) ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                        <span className="truncate">{category.toUpperCase()}</span>
+                      </button>
+                      {!collapsed.includes(key) && categoryChannels.map(channelButton)}
+                    </div>
+                  );
+                })}
+                {group.type === 'NOTE' && !isLoading && channelsByType.NOTE.length === 0 && (
+                  <p className="px-2 py-2 text-xs text-slate-600">No notes yet</p>
+                )}
+              </div>
+            )}
+          </section>
+        ))}
+
+        <section>
+          <button
+            type="button"
+            onClick={() => toggleCollapsed('SHARED DOCS')}
+            className="mb-1 flex w-full items-center gap-1.5 px-1.5 py-1 text-[10px] font-bold tracking-[0.13em] text-slate-500 transition hover:text-slate-300"
+          >
+            {collapsed.includes('SHARED DOCS') ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+            <span>SHARED DOCS</span>
+          </button>
+          {!collapsed.includes('SHARED DOCS') && (
+            <div className="space-y-0.5">
+              {channelsByType.SHARED_DOC.length
+                ? channelsByType.SHARED_DOC.map(channelButton)
+                : <p className="px-2 py-1.5 text-[11px] text-slate-600">Attachments appear here</p>}
+            </div>
+          )}
+        </section>
+      </div>
+
+      <div className="relative shrink-0 border-t border-white/[0.06] p-2.5">
+        {showNotifications && (
+          <div className="absolute bottom-full left-2 right-2 mb-2 rounded-xl border border-white/10 bg-[#171d29] p-3 shadow-2xl">
+            <div className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-200">
+              Notifications
+              <button type="button" aria-label="Close notifications" onClick={() => setShowNotifications(false)}><X className="h-3.5 w-3.5 text-slate-500" /></button>
+            </div>
+            <p className="text-[11px] leading-relaxed text-slate-500">You’re all caught up. New workspace activity will appear here.</p>
+          </div>
+        )}
+        <div className="flex items-center gap-2 rounded-xl bg-white/[0.035] p-2">
+          <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full bg-indigo-500/30 text-center text-xs font-bold leading-8 text-indigo-100">
+            {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : user.displayName.slice(0, 1).toUpperCase()}
+            <span className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#151a24] ${user.status === 'ONLINE' ? 'bg-emerald-400' : user.status === 'IDLE' ? 'bg-amber-300' : user.status === 'DND' ? 'bg-rose-400' : 'bg-slate-500'}`} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-xs font-semibold text-slate-100">{user.displayName}</div>
+            <div className="truncate text-[10px] capitalize text-slate-500">{user.role.toLowerCase()} · {user.status.toLowerCase()}</div>
+          </div>
+          <button type="button" onClick={() => setShowNotifications((current) => !current)} aria-label="Notifications" title="Notifications" className="rounded-md p-1.5 text-slate-500 transition hover:bg-white/[0.08] hover:text-slate-200">
+            <Bell className="h-4 w-4" />
+          </button>
+          <button type="button" onClick={onOpenProfile} aria-label="User settings" title="User settings" className="rounded-md p-1.5 text-slate-500 transition hover:bg-white/[0.08] hover:text-slate-200">
+            <Settings className="h-4 w-4" />
+          </button>
+          <button type="button" onClick={onLogout} aria-label="Sign out" title="Sign out" className="rounded-md p-1.5 text-slate-500 transition hover:bg-rose-400/10 hover:text-rose-300">
+            <LogOut className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+};
+
+interface WorkspaceManagerNoticeProps {
+  onClose: () => void;
+  workspaces: Server[];
+  activeWorkspace: Server | null;
+  initialInviteCode?: string;
+  onSelectWorkspace: (workspace: Server) => void;
+  onCreateWorkspace: (name: string, description: string) => Promise<void>;
+  onJoinWorkspace: (code: string) => Promise<void>;
+  onCreateInvite: () => Promise<WorkspaceInvite>;
+  onRevokeInvite: () => Promise<void>;
+  onCreateTextChannel: (name: string, category: string) => Promise<void>;
+}
+
+export const WorkspaceManagerNotice: React.FC<WorkspaceManagerNoticeProps> = ({
+  onClose,
+  workspaces,
+  activeWorkspace,
+  initialInviteCode = '',
+  onSelectWorkspace,
+  onCreateWorkspace,
+  onJoinWorkspace,
+  onCreateInvite,
+  onRevokeInvite,
+  onCreateTextChannel,
+}) => {
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [inviteCode, setInviteCode] = useState(initialInviteCode);
+  const [channelName, setChannelName] = useState('');
+  const [channelCategory, setChannelCategory] = useState('GENERAL');
+  const [generatedInvite, setGeneratedInvite] = useState<WorkspaceInvite | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+  const canManage = activeWorkspace?.role === 'OWNER' || activeWorkspace?.role === 'ADMIN';
+
+  useEffect(() => {
+    setGeneratedInvite(null);
+    setCopied(false);
+  }, [activeWorkspace?.id]);
+
+  const runAction = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError('');
+    try {
+      await action();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'The request could not be completed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitCreate = (event: FormEvent) => {
+    event.preventDefault();
+    void runAction(async () => {
+      await onCreateWorkspace(name, description);
+      setName('');
+      setDescription('');
+    });
+  };
+
+  const submitJoin = (event: FormEvent) => {
+    event.preventDefault();
+    void runAction(async () => {
+      await onJoinWorkspace(inviteCode.trim());
+      setInviteCode('');
+    });
+  };
+
+  const submitTextChannel = (event: FormEvent) => {
+    event.preventDefault();
+    void runAction(async () => {
+      await onCreateTextChannel(channelName, channelCategory);
+      setChannelName('');
+    });
+  };
+
+  const copyInvite = async () => {
+    if (!generatedInvite) return;
+    const link = `${window.location.origin}/?invite=${encodeURIComponent(generatedInvite.code)}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      setError('Clipboard access was denied. Copy the invite link manually.');
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="workspace-manager-title">
+      <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#111722] p-5 shadow-2xl">
+        <div className="mb-4 flex items-start justify-between">
+          <div>
+            <h2 id="workspace-manager-title" className="text-base font-semibold text-white">Workspaces</h2>
+            <p className="mt-1 text-xs leading-relaxed text-slate-400">Create a workspace or join one with an invite code. Workspace invites expire after seven days.</p>
+          </div>
+          {workspaces.length > 0 && (
+            <button type="button" aria-label="Close dialog" onClick={onClose} className="rounded-lg p-1.5 text-slate-500 hover:bg-white/[0.06] hover:text-white"><X className="h-4 w-4" /></button>
+          )}
+        </div>
+
+        {workspaces.length > 0 && (
+          <div className="mb-5">
+            <p className="mb-2 text-[10px] font-bold tracking-[0.13em] text-slate-500">YOUR WORKSPACES</p>
+            <div className="flex flex-wrap gap-2">
+              {workspaces.map((workspace) => (
+                <button
+                  key={workspace.id}
+                  type="button"
+                  onClick={() => onSelectWorkspace(workspace)}
+                  className={`rounded-lg border px-3 py-2 text-xs transition ${
+                    workspace.id === activeWorkspace?.id
+                      ? 'border-indigo-300/30 bg-indigo-300/10 text-indigo-100'
+                      : 'border-white/[0.08] bg-white/[0.025] text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {workspace.name}<span className="ml-2 text-[10px] text-slate-500">{workspace.memberCount}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <form onSubmit={submitCreate} className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
+            <h3 className="mb-3 text-sm font-semibold text-slate-100">Create a workspace</h3>
+            <label className="mb-2 block text-[11px] text-slate-400">
+              Name
+              <input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2 text-xs text-white outline-none focus:border-indigo-400/50" />
+            </label>
+            <label className="mb-3 block text-[11px] text-slate-400">
+              Description
+              <textarea maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} rows={2} className="mt-1 w-full resize-none rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2 text-xs text-white outline-none focus:border-indigo-400/50" />
+            </label>
+            <button disabled={busy} className="w-full rounded-lg bg-indigo-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400 disabled:opacity-50">Create workspace</button>
+          </form>
+
+          <form onSubmit={submitJoin} className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
+            <h3 className="mb-3 text-sm font-semibold text-slate-100">Join a workspace</h3>
+            <label className="mb-3 block text-[11px] text-slate-400">
+              Invite code or link
+              <input required maxLength={256} value={inviteCode} onChange={(event) => setInviteCode(event.target.value)} placeholder="Paste an invite code" className="mt-1 w-full rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2 text-xs text-white outline-none focus:border-indigo-400/50" />
+            </label>
+            <button disabled={busy} className="mt-7 w-full rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.1] disabled:opacity-50">Join workspace</button>
+          </form>
+        </div>
+
+        {activeWorkspace && (
+          <section className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-100">{activeWorkspace.name}</h3>
+                <p className="mt-0.5 text-[11px] text-slate-500">{activeWorkspace.role.toLowerCase()} · {activeWorkspace.memberCount} members</p>
+              </div>
+              {canManage && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void runAction(async () => {
+                    setGeneratedInvite(await onCreateInvite());
+                    setCopied(false);
+                  })}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300/20 bg-indigo-300/[0.08] px-3 py-2 text-[11px] font-semibold text-indigo-100 hover:bg-indigo-300/[0.14] disabled:opacity-50"
+                >
+                  <Users className="h-3.5 w-3.5" /> Generate invite
+                </button>
+              )}
+            </div>
+            {generatedInvite && (
+              <div className="mt-3 rounded-lg border border-emerald-300/15 bg-emerald-300/[0.05] p-3">
+                <p className="mb-2 text-[11px] text-emerald-100">Invite expires {new Date(generatedInvite.expiresAt).toLocaleString()}</p>
+                <div className="flex gap-2">
+                  <input readOnly value={`${window.location.origin}/?invite=${encodeURIComponent(generatedInvite.code)}`} className="min-w-0 flex-1 rounded-md border border-white/10 bg-black/20 px-2 py-1.5 text-[10px] text-slate-300" />
+                  <button type="button" onClick={() => void copyInvite()} className="rounded-md bg-emerald-300/15 px-2.5 text-[10px] font-semibold text-emerald-100">{copied ? 'Copied' : 'Copy'}</button>
+                </div>
+              </div>
+            )}
+            {canManage && (
+              <form onSubmit={submitTextChannel} className="mt-3 flex flex-wrap gap-2 border-t border-white/[0.06] pt-3">
+                <input required maxLength={100} value={channelName} onChange={(event) => setChannelName(event.target.value)} placeholder="New text channel" className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2 text-xs text-white outline-none focus:border-indigo-400/50" />
+                <input maxLength={100} value={channelCategory} onChange={(event) => setChannelCategory(event.target.value)} aria-label="Channel category" className="w-28 rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2 text-xs text-white outline-none focus:border-indigo-400/50" />
+                <button disabled={busy} className="rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2 text-xs text-slate-200 hover:bg-white/[0.1] disabled:opacity-50">Add text channel</button>
+              </form>
+            )}
+            {canManage && (
+              <button type="button" disabled={busy} onClick={() => void runAction(async () => {
+                await onRevokeInvite();
+                setGeneratedInvite(null);
+              })} className="mt-3 text-[10px] text-slate-500 transition hover:text-rose-300 disabled:opacity-50">Revoke current invite code</button>
+            )}
+          </section>
+        )}
+
+        {error && <p role="alert" className="mt-3 rounded-lg border border-rose-300/15 bg-rose-300/[0.05] px-3 py-2 text-xs text-rose-200">{error}</p>}
+        {workspaces.length > 0 && <button type="button" onClick={onClose} className="mt-4 w-full rounded-lg bg-white/[0.06] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.1]">Done</button>}
+      </div>
+    </div>
+  );
+};

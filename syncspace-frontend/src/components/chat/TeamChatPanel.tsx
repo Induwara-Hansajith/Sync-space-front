@@ -12,20 +12,18 @@ import {
 
 interface TeamChatPanelProps {
   currentUser: User;
+  channelId: string;
+  channelName: string;
+  onNotify: (message: string) => void;
 }
 
-const CHANNELS = [
-  { id: 'general-chat', name: 'general-chat', desc: 'Main team collaboration & announcements' },
-  { id: 'dev-team', name: 'dev-team', desc: 'Microservices & PR reviews' },
-  { id: 'architecture', name: 'architecture', desc: 'Gateway routes and data models' },
-];
-
-export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => {
-  const [currentChannel, setCurrentChannel] = useState('general-chat');
+export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser, channelId, channelName, onNotify }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState('');
   const [wsStatus, setWsStatus] = useState<ConnectionStatus>('DISCONNECTED');
-  const [chatError, setChatError] = useState<string | null>(null);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
+  const [historyFailed, setHistoryFailed] = useState(false);
+  const [historyRetry, setHistoryRetry] = useState(0);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -43,9 +41,10 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
   useEffect(() => {
     let active = true;
     setMessages([]);
-    setChatError(null);
+    setHistoryFailed(false);
+    setIsLoadingHistory(true);
 
-    chatApi.getRecentMessages(currentChannel).then((initial) => {
+    chatApi.getRecentMessages(channelId).then((initial) => {
       if (!active) return;
       setMessages((current) => {
         const merged = new Map(initial.map((message) => [message.id, message]));
@@ -54,13 +53,16 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
           (left, right) => new Date(left.timestamp).getTime() - new Date(right.timestamp).getTime(),
         );
       });
-      setChatError(null);
     }).catch(() => {
-      if (active) setChatError('Unable to load chat history from the backend.');
+      if (active) {
+        setHistoryFailed(true);
+        onNotify('Chat history could not be loaded. You can retry from the channel.');
+      }
+    }).finally(() => {
+      if (active) setIsLoadingHistory(false);
     });
 
-    // Subscribe to the backend's /topic/messages/{noteId} destination.
-    const unsubscribe = webSocketService.subscribe(currentChannel, (newMsg: ChatMessage) => {
+    const unsubscribe = webSocketService.subscribe(channelId, (newMsg: ChatMessage) => {
       setMessages((prev) => {
         // Prevent duplicate IDs
         if (prev.some((m) => m.id === newMsg.id)) return prev;
@@ -72,7 +74,7 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
       active = false;
       unsubscribe();
     };
-  }, [currentChannel]);
+  }, [channelId, historyRetry, onNotify]);
 
   // Scroll to bottom on new message
   useEffect(() => {
@@ -88,12 +90,12 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
     const aiMentioned = /(^|\s)@ai\b/i.test(content);
     const aiQuestion = content.replace(/(^|\s)@ai\b/gi, ' ').trim();
     if (aiMentioned && !aiQuestion) {
-      setChatError('Add a question after @ai to get an AI response.');
+      onNotify('Add a question after @ai to get an AI response.');
       return;
     }
 
-    const sent = webSocketService.sendMessage(currentChannel, {
-      room: currentChannel,
+    const sent = webSocketService.sendMessage(channelId, {
+      room: channelId,
       senderId: currentUser.id,
       senderName: currentUser.displayName,
       senderRole: currentUser.role,
@@ -102,9 +104,8 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
     });
     if (sent) {
       setInputMessage('');
-      setChatError(null);
     } else {
-      setChatError('Chat service is disconnected. Your message was not sent.');
+      onNotify('Chat service is disconnected. Your message was not sent.');
     }
   };
 
@@ -117,28 +118,14 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
   };
 
   return (
-    <aside className="w-full h-full flex flex-col bg-black border-l border-[#18191c] select-none">
+    <aside className="flex h-full min-h-0 w-full flex-col bg-[#0b0e14]">
       {/* Top Channel Header */}
-      <div className="h-14 px-4 bg-black border-b border-[#18191c] flex items-center justify-between shrink-0 shadow-sm">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0d1119] px-5">
         <div className="flex items-center gap-2 min-w-0">
-          <Hash className="w-5 h-5 text-discordMuted shrink-0" />
+          <Hash className="h-4 w-4 shrink-0 text-indigo-300" />
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <select
-                value={currentChannel}
-                onChange={(e) => setCurrentChannel(e.target.value)}
-                className="bg-transparent text-sm font-bold text-white outline-none cursor-pointer hover:underline"
-              >
-                {CHANNELS.map((ch) => (
-                  <option key={ch.id} value={ch.id} className="bg-discordDark text-white">
-                    {ch.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="text-[10px] text-discordMuted truncate">
-              {CHANNELS.find((c) => c.id === currentChannel)?.desc}
-            </div>
+            <div className="truncate text-sm font-semibold text-slate-100">{channelName}</div>
+            <div className="truncate text-[10px] text-slate-500">Messages are shared with workspace members</div>
           </div>
         </div>
 
@@ -146,7 +133,7 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
         <div className="flex items-center gap-1.5 shrink-0">
           {wsStatus === 'CONNECTED' ? (
             <div
-              className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-discordGreen/15 border border-discordGreen/30 text-[10px] text-discordGreen font-mono"
+              className="flex items-center gap-1.5 rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-2 py-1 font-mono text-[10px] text-emerald-200"
               title="Connected to Chat-Service STOMP Broker via Gateway"
             >
               <Wifi className="w-3 h-3 text-discordGreen animate-pulse" />
@@ -154,7 +141,7 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
             </div>
           ) : (
             <div
-              className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-discordBlurple/15 border border-discordBlurple/30 text-[10px] text-discordBlurple font-mono"
+              className="flex items-center gap-1.5 rounded-full border border-indigo-300/15 bg-indigo-300/[0.06] px-2 py-1 font-mono text-[10px] text-indigo-200"
               title={wsStatus === 'CONNECTING' ? 'Connecting to the chat service' : 'Chat service is disconnected'}
             >
               <WifiOff className="w-3 h-3 text-discordBlurple" />
@@ -165,7 +152,26 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
       </div>
 
       {/* Real-Time Message Stream */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 select-text">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+        {isLoadingHistory && (
+          <div className="space-y-5" aria-label="Loading chat history">
+            {[1, 2, 3].map((item) => (
+              <div key={item} className="flex gap-3">
+                <div className="h-8 w-8 animate-pulse rounded-full bg-white/[0.07]" />
+                <div className="flex-1 space-y-2 pt-1">
+                  <div className="h-3 w-28 animate-pulse rounded bg-white/[0.07]" />
+                  <div className="h-3 w-3/4 animate-pulse rounded bg-white/[0.045]" />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {historyFailed && !isLoadingHistory && (
+          <div className="mx-auto mt-8 max-w-sm rounded-xl border border-white/[0.08] bg-white/[0.025] p-4 text-center">
+            <p className="text-xs font-medium text-slate-300">Messages are temporarily unavailable</p>
+            <button type="button" onClick={() => setHistoryRetry((current) => current + 1)} className="mt-2 text-[11px] font-medium text-indigo-300 hover:text-indigo-200">Retry loading history</button>
+          </div>
+        )}
         {messages.map((msg, index) => {
           const isAiBot = msg.isBot || msg.senderId.toLowerCase().includes('bot');
           const isCurrentUser = msg.senderId === currentUser.id;
@@ -263,14 +269,9 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
       </div>
 
       {/* Message Input Box */}
-      <div className="p-3 border-t border-[#18191c] bg-black shrink-0">
+      <div className="shrink-0 border-t border-white/[0.06] bg-[#0d1119] p-4">
         <form onSubmit={handleSendMessage} className="space-y-2">
-          {chatError && (
-            <p role="status" className="text-[10px] text-discordRed px-1">
-              {chatError}
-            </p>
-          )}
-          <div className="relative flex items-center bg-[#0a0a0c] border border-[#1c1d22] focus-within:border-discordBlurple rounded-lg">
+          <div className="relative flex items-center rounded-xl border border-white/[0.08] bg-[#090d14] focus-within:border-indigo-300/40">
             <button
               type="button"
               onClick={handleInsertAiMention}
@@ -286,8 +287,8 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
               type="text"
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
-              placeholder={`Message #${currentChannel}... (Use @ai to ask bot)`}
-              className="flex-1 bg-transparent py-2.5 text-xs text-white placeholder-discordMuted/50 outline-none"
+              placeholder={`Message #${channelId.replace(/^note:/, '')}...`}
+              className="flex-1 bg-transparent py-3 text-xs text-slate-200 placeholder-slate-600 outline-none"
             />
 
             <button
@@ -300,8 +301,8 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
           </div>
 
           <div className="flex items-center justify-between text-[10px] text-discordMuted px-1">
-            <span>Tip: Type <strong className="text-discordBlurple">@ai &lt;question&gt;</strong> for instant team-visible bot answers</span>
-            <span>Room: #{currentChannel}</span>
+            <span>Use <strong className="text-indigo-300">@ai &lt;question&gt;</strong> to ask the room assistant</span>
+            <span>Shared channel</span>
           </div>
         </form>
       </div>

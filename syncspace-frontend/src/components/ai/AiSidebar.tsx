@@ -1,397 +1,261 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { User, Note, AiMessage } from '../../types';
+import React, { useEffect, useRef, useState } from 'react';
+import { AIAssistantAction, AiMessage, Channel, Note, User } from '../../types';
 import { aiApi } from '../../services/api';
 import {
-  Sparkles,
-  ListTodo,
-  FileText,
-  Send,
-  Trash2,
-  Copy,
-  Check,
-  Settings,
-  LogOut,
   Bot,
+  Check,
+  Copy,
+  FileText,
+  ListTodo,
   Loader2,
+  Plus,
+  Send,
+  Sparkles,
+  WandSparkles,
+  X,
 } from 'lucide-react';
 
 interface AiSidebarProps {
   user: User;
   activeNote: Note | null;
-  onOpenProfile: () => void;
-  onLogout: () => void;
+  activeChannel: Channel | null;
+  onInsertResponse: (message: AiMessage) => void;
+  onSendToChannel: (content: string) => void;
+  onNotify: (message: string) => void;
+  onClose: () => void;
 }
+
+const QUICK_ACTIONS: (AIAssistantAction & { icon: typeof Sparkles | typeof ListTodo | typeof FileText | typeof WandSparkles })[] = [
+  { id: 'SUMMARIZE', label: 'Summarize note', description: 'Key ideas and takeaways', icon: Sparkles },
+  { id: 'TASKS', label: 'Extract tasks', description: 'Turn decisions into a checklist', icon: ListTodo },
+  { id: 'MEETING_NOTES', label: 'Meeting notes', description: 'Create a concise meeting recap', icon: FileText },
+  { id: 'EXPLAIN_CODE', label: 'Explain code', description: 'Explain the first code block', icon: WandSparkles },
+] as const;
+
+type QuickActionId = AIAssistantAction['id'];
 
 export const AiSidebar: React.FC<AiSidebarProps> = ({
   user,
   activeNote,
-  onOpenProfile,
-  onLogout,
+  activeChannel,
+  onInsertResponse,
+  onSendToChannel,
+  onNotify,
+  onClose,
 }) => {
   const [messages, setMessages] = useState<AiMessage[]>([
     {
       id: 'ai-welcome',
       sender: 'AI',
-      content: `Hello ${user.displayName}! I am your private AI assistant. Ask questions about "${activeNote?.title || 'your workspace'}", summarize content, or extract actionable tasks. Everything here is strictly private to you.`,
+      content: `Hi ${user.displayName}. I can help with the current note and channel. Choose an action or ask a question.`,
       timestamp: new Date().toISOString(),
     },
   ]);
   const [inputQuestion, setInputQuestion] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [activeAction, setActiveAction] = useState<'SUMMARIZE' | 'TASKS' | null>(null);
+  const [activeAction, setActiveAction] = useState<QuickActionId | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [requestError, setRequestError] = useState<string | null>(null);
-
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isLoading]);
 
-  // Handle Quick Action: Summarize Active Note
-  const handleSummarize = async () => {
-    if (!activeNote) return;
+  const addResponse = (content: string, actionType: AiMessage['actionType']) => {
+    setMessages((current) => [...current, {
+      id: `ai-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      sender: 'AI',
+      content,
+      timestamp: new Date().toISOString(),
+      isActionOutput: true,
+      actionType,
+    }]);
+  };
+
+  const runQuickAction = async (action: QuickActionId) => {
+    if (!activeNote || isLoading) return;
     setIsLoading(true);
-    setActiveAction('SUMMARIZE');
-    setRequestError(null);
-
+    setActiveAction(action);
     try {
-      const result = await aiApi.summarizeNote(activeNote.title, activeNote.blocks);
-      const responseContent = `### Summary for "${activeNote.title}"\n\n${result.summary}`;
-
-      const aiMsg: AiMessage = {
-        id: `ai-${Date.now()}`,
-        sender: 'AI',
-        content: responseContent,
-        timestamp: new Date().toISOString(),
-        isActionOutput: true,
-        actionType: 'SUMMARIZE',
-      };
-      setMessages((prev) => [...prev, aiMsg]);
+      if (action === 'SUMMARIZE') {
+        const result = await aiApi.summarizeNote(activeNote.title, activeNote.blocks);
+        addResponse(result.summary, 'SUMMARIZE');
+      } else if (action === 'TASKS') {
+        const result = await aiApi.extractTasks(activeNote.title, activeNote.blocks);
+        addResponse(result.tasks, 'TASKS');
+      } else if (action === 'MEETING_NOTES') {
+        const result = await aiApi.askQuestion(
+          'Create concise meeting notes from the provided note. Include decisions, discussion points, and follow-ups only when supported by the content.',
+          { title: activeNote.title, blocks: activeNote.blocks }
+        );
+        addResponse(result.answer, 'MEETING_NOTES');
+      } else {
+        const code = activeNote.blocks.find((block) => block.type === 'CODE');
+        if (!code) {
+          onNotify('This note does not contain a code block to explain.');
+          return;
+        }
+        const result = await aiApi.askQuestion(
+          `Explain this ${code.metadata?.language || ''} code clearly, covering its purpose and important parts:\n\n${code.content}`,
+          { title: activeNote.title, blocks: activeNote.blocks }
+        );
+        addResponse(result.answer, 'EXPLAIN_CODE');
+      }
     } catch {
-      setRequestError('The AI service could not summarize this note. Please try again later.');
+      onNotify('The AI request failed. Check the AI service connection and try again.');
     } finally {
       setIsLoading(false);
       setActiveAction(null);
     }
   };
 
-  // Handle Quick Action: Extract Tasks
-  const handleExtractTasks = async () => {
-    if (!activeNote) return;
-    setIsLoading(true);
-    setActiveAction('TASKS');
-    setRequestError(null);
-
-    try {
-      const result = await aiApi.extractTasks(activeNote.title, activeNote.blocks);
-      const responseContent = `### Actionable Tasks from "${activeNote.title}"\n\n${result.tasks}`;
-
-      const aiMsg: AiMessage = {
-        id: `ai-${Date.now()}`,
-        sender: 'AI',
-        content: responseContent,
-        timestamp: new Date().toISOString(),
-        isActionOutput: true,
-        actionType: 'TASKS',
-      };
-      setMessages((prev) => [...prev, aiMsg]);
-    } catch {
-      setRequestError('The AI service could not extract tasks from this note. Please try again later.');
-    } finally {
-      setIsLoading(false);
-      setActiveAction(null);
-    }
-  };
-
-  // Handle Asking Private Question
-  const handleAskQuestion = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputQuestion.trim() || isLoading) return;
-
+  const handleAskQuestion = async (event: React.FormEvent) => {
+    event.preventDefault();
     const question = inputQuestion.trim();
+    if (!question || isLoading) return;
     setInputQuestion('');
-    setRequestError(null);
-
-    // Add user question
-    const userMsg: AiMessage = {
-      id: `u-${Date.now()}`,
+    setMessages((current) => [...current, {
+      id: `user-${Date.now()}`,
       sender: 'USER',
       content: question,
       timestamp: new Date().toISOString(),
-    };
-    setMessages((prev) => [...prev, userMsg]);
+    }]);
     setIsLoading(true);
-
     try {
       const result = await aiApi.askQuestion(question, {
-        title: activeNote?.title || 'Workspace Note',
+        title: activeNote?.title || activeChannel?.name || 'Workspace',
         blocks: activeNote?.blocks || [],
       });
-
-      const aiMsg: AiMessage = {
-        id: `ai-${Date.now()}`,
-        sender: 'AI',
-        content: result.answer,
-        timestamp: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, aiMsg]);
+      addResponse(result.answer, 'ASK');
     } catch {
-      setRequestError('The AI service could not answer. Please try again later.');
+      onNotify('The AI could not answer. Check the AI service connection and try again.');
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleCopy = (id: string, text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
-  };
-
-  const clearChat = () => {
-    setRequestError(null);
-    setMessages([
-      {
-        id: `ai-${Date.now()}`,
-        sender: 'AI',
-        content: 'Chat cleared. Ask me any question about your active note!',
-        timestamp: new Date().toISOString(),
-      },
-    ]);
-  };
-
-  const getStatusColor = (st: User['status']) => {
-    switch (st) {
-      case 'ONLINE':
-        return 'bg-discordGreen';
-      case 'IDLE':
-        return 'bg-discordYellow';
-      case 'DND':
-        return 'bg-discordRed';
-      default:
-        return 'bg-discordMuted';
+  const handleCopy = async (message: AiMessage) => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopiedId(message.id);
+      window.setTimeout(() => setCopiedId(null), 1500);
+    } catch {
+      onNotify('Could not copy the response to the clipboard.');
     }
   };
 
   return (
-    <aside className="w-full h-full flex flex-col bg-black border-r border-[#18191c] select-none">
-      {/* Top Header */}
-      <div className="h-14 px-4 flex items-center justify-between border-b border-[#18191c] shadow-sm shrink-0 bg-black">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg overflow-hidden border border-discordHover/70 shadow-sm shrink-0">
-            <img src="/logo.jpg" alt="Sync-Space Logo" className="w-full h-full object-cover" />
+    <aside className="flex h-full min-h-0 w-full flex-col border-l border-white/[0.07] bg-[#10141d]">
+      <header className="flex h-12 shrink-0 items-center justify-between border-b border-white/[0.06] px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-400/15 text-indigo-300">
+            <Sparkles className="h-4 w-4" />
           </div>
-          <div>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-white">Private AI Assistant</h2>
-            <div className="text-[10px] text-discordMuted flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-discordGreen animate-pulse" />
-              Isolated & Confidential
+          <div className="min-w-0">
+            <h2 className="text-xs font-semibold text-slate-100">SyncSpace Copilot</h2>
+            <p className="text-[10px] text-slate-500">Note-aware assistance</p>
+          </div>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close AI assistant" title="Close AI assistant" className="rounded-md p-1.5 text-slate-500 transition hover:bg-white/[0.06] hover:text-slate-200">
+          <X className="h-4 w-4" />
+        </button>
+      </header>
+
+      <div className="border-b border-white/[0.06] px-4 py-3">
+        <div className="flex items-start gap-2.5">
+          <FileText className="mt-0.5 h-4 w-4 shrink-0 text-indigo-300" />
+          <div className="min-w-0">
+            <div className="truncate text-xs font-medium text-slate-200">{activeNote?.title || activeChannel?.name || 'Workspace'}</div>
+            <div className="mt-0.5 text-[10px] text-slate-500">
+              Context · {activeNote ? `${activeNote.blocks.length} blocks` : activeChannel?.category || 'No note selected'}
             </div>
           </div>
         </div>
-
-        <button
-          onClick={clearChat}
-          title="Clear AI Conversation"
-          className="text-discordMuted hover:text-white p-1 rounded hover:bg-discordHover transition"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
       </div>
 
-      {/* Active Note Context Banner */}
-      <div className="px-3.5 py-2 bg-[#08080a] border-b border-[#18191c] flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <FileText className="w-3.5 h-3.5 text-discordBlurple shrink-0" />
-          <span className="text-[11px] text-discordMuted truncate">
-            Context: <span className="text-discordText font-medium">{activeNote?.title || 'No note selected'}</span>
-          </span>
-        </div>
-        <span className="text-[10px] bg-discordHover px-1.5 py-0.5 rounded text-discordMuted shrink-0">
-          {activeNote?.blocks.length || 0} blocks
-        </span>
+      <div className="grid shrink-0 grid-cols-2 gap-2 border-b border-white/[0.06] p-3">
+        {QUICK_ACTIONS.map((action) => {
+          const Icon = action.icon;
+          return (
+            <button
+              key={action.id}
+              type="button"
+              onClick={() => void runQuickAction(action.id)}
+              disabled={!activeNote || isLoading}
+              className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-2.5 text-left transition duration-150 hover:border-indigo-300/25 hover:bg-indigo-300/[0.06] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-200">
+                {activeAction === action.id ? <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-300" /> : <Icon className="h-3.5 w-3.5 text-indigo-300" />}
+                {action.label}
+              </span>
+              <span className="mt-1 block text-[9px] leading-relaxed text-slate-500">{action.description}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Quick Action Buttons */}
-      <div className="p-3 grid grid-cols-2 gap-2 border-b border-[#18191c] shrink-0 bg-black">
-        <button
-          onClick={handleSummarize}
-          disabled={!activeNote || isLoading}
-          className="flex flex-col items-start p-2.5 rounded bg-discordDark hover:bg-discordHover border border-discordHover/70 hover:border-discordBlurple/40 transition text-left group disabled:opacity-50"
-        >
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-white group-hover:text-discordBlurple transition">
-            {activeAction === 'SUMMARIZE' ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-discordBlurple" />
-            ) : (
-              <Sparkles className="w-3.5 h-3.5 text-discordBlurple" />
-            )}
-            <span>Summarize</span>
-          </div>
-          <span className="text-[10px] text-discordMuted mt-0.5">Active note blocks</span>
-        </button>
-
-        <button
-          onClick={handleExtractTasks}
-          disabled={!activeNote || isLoading}
-          className="flex flex-col items-start p-2.5 rounded bg-discordDark hover:bg-discordHover border border-discordHover/70 hover:border-emerald-500/40 transition text-left group disabled:opacity-50"
-        >
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-white group-hover:text-emerald-400 transition">
-            {activeAction === 'TASKS' ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
-            ) : (
-              <ListTodo className="w-3.5 h-3.5 text-emerald-400" />
-            )}
-            <span>Extract Tasks</span>
-          </div>
-          <span className="text-[10px] text-discordMuted mt-0.5">Generate checklist</span>
-        </button>
-      </div>
-
-      {/* Private Chat Message Stream */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-3 select-text">
-        {requestError && (
-          <div role="alert" className="rounded border border-discordRed/40 bg-discordRed/10 px-3 py-2 text-xs text-red-300">
-            {requestError}
-          </div>
-        )}
-        {messages.map((msg) => (
-          <div
-            key={msg.id}
-            className={`rounded-lg p-3 text-xs leading-relaxed transition ${
-              msg.sender === 'USER'
-                ? 'bg-discordBlurple/20 border border-discordBlurple/30 ml-4 text-white'
-                : 'bg-discordDark/90 border border-discordHover mr-1 text-discordText'
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
+        {messages.map((message) => (
+          <article
+            key={message.id}
+            className={`rounded-xl border p-3 ${
+              message.sender === 'USER'
+                ? 'ml-5 border-indigo-300/15 bg-indigo-300/[0.07]'
+                : 'mr-1 border-white/[0.07] bg-[#151b27]'
             }`}
           >
-            <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-discordHover/40">
-              <div className="flex items-center gap-1.5">
-                {msg.sender === 'AI' ? (
-                  <div className="flex items-center gap-1 font-bold text-discordBlurple">
-                    <Bot className="w-3.5 h-3.5" />
-                    <span>Sync AI</span>
-                    <span className="bg-discordBlurple text-[9px] text-white px-1 py-0.2 rounded font-mono">
-                      BOT
-                    </span>
-                  </div>
-                ) : (
-                  <span className="font-bold text-white">{user.displayName}</span>
+            <div className="mb-2 flex items-center justify-between">
+              <span className={`flex items-center gap-1.5 text-[10px] font-semibold ${message.sender === 'AI' ? 'text-indigo-200' : 'text-slate-300'}`}>
+                {message.sender === 'AI' && <Bot className="h-3.5 w-3.5" />}
+                {message.sender === 'AI' ? 'SyncSpace AI' : user.displayName}
+              </span>
+              <span className="text-[9px] text-slate-600">{new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+            </div>
+            <div className="whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-300">{message.content}</div>
+            {message.sender === 'AI' && (
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2">
+                <button type="button" onClick={() => void handleCopy(message)} title="Copy response" className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] text-slate-500 transition hover:bg-white/[0.06] hover:text-slate-200">
+                  {copiedId === message.id ? <Check className="h-3 w-3 text-emerald-300" /> : <Copy className="h-3 w-3" />}
+                  {copiedId === message.id ? 'Copied' : 'Copy'}
+                </button>
+                {message.isActionOutput && (
+                  <>
+                    <button type="button" disabled={!activeNote} onClick={() => onInsertResponse(message)} title="Append this response to the active note" className="inline-flex items-center gap-1 rounded-md bg-indigo-400/10 px-2 py-1 text-[10px] text-indigo-200 transition hover:bg-indigo-400/20 disabled:opacity-40">
+                      <Plus className="h-3 w-3" /> Insert into note
+                    </button>
+                    <button type="button" disabled={!activeChannel} onClick={() => onSendToChannel(message.content)} title="Post this response to the active channel" className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] text-slate-400 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-40">
+                      <Send className="h-3 w-3" /> Send to channel
+                    </button>
+                  </>
                 )}
               </div>
-              <div className="flex items-center gap-1 text-[10px] text-discordMuted">
-                <span>
-                  {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </span>
-                {msg.sender === 'AI' && (
-                  <button
-                    onClick={() => handleCopy(msg.id, msg.content)}
-                    className="p-1 hover:text-white rounded hover:bg-discordHover transition ml-1"
-                    title="Copy AI Response"
-                  >
-                    {copiedId === msg.id ? (
-                      <Check className="w-3 h-3 text-discordGreen" />
-                    ) : (
-                      <Copy className="w-3 h-3" />
-                    )}
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="whitespace-pre-wrap font-sans space-y-1">
-              {msg.content}
-            </div>
-          </div>
+            )}
+          </article>
         ))}
-
-        {isLoading && !activeAction && (
-          <div className="bg-discordDark/80 rounded-lg p-3 border border-discordHover flex items-center gap-2 text-xs text-discordMuted">
-            <Loader2 className="w-4 h-4 animate-spin text-discordBlurple" />
-            <span>Analyzing active note blocks...</span>
+        {isLoading && (
+          <div className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.025] p-3 text-xs text-slate-500" role="status">
+            <Loader2 className="h-4 w-4 animate-spin text-indigo-300" />
+            Thinking about your workspace…
           </div>
         )}
-
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input Form for Private Questions */}
-      <div className="p-3 border-t border-[#18191c] bg-black shrink-0">
-        <form onSubmit={handleAskQuestion} className="relative">
+      <form onSubmit={handleAskQuestion} className="shrink-0 border-t border-white/[0.06] p-3">
+        <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[#0b0f17] px-3 py-1.5 focus-within:border-indigo-300/40">
           <input
-            type="text"
             value={inputQuestion}
-            onChange={(e) => setInputQuestion(e.target.value)}
+            onChange={(event) => setInputQuestion(event.target.value)}
             disabled={isLoading}
-            placeholder={`Ask about "${activeNote?.title ? activeNote.title.slice(0, 16) + '...' : 'active note'}"...`}
-            className="w-full bg-[#08080a] border border-[#18191c] focus:border-discordBlurple rounded-md pl-3 pr-9 py-2 text-xs text-white placeholder-discordMuted/60 outline-none"
+            aria-label="Ask the SyncSpace AI assistant"
+            placeholder="Ask about this note…"
+            className="min-w-0 flex-1 bg-transparent py-1.5 text-xs text-slate-200 outline-none placeholder:text-slate-600"
           />
-          <button
-            type="submit"
-            disabled={!inputQuestion.trim() || isLoading}
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 rounded text-discordMuted hover:text-discordBlurple disabled:opacity-40 transition"
-          >
-            <Send className="w-3.5 h-3.5" />
-          </button>
-        </form>
-        <div className="mt-1 text-[10px] text-discordMuted text-right">
-          Press <kbd className="bg-[#121316] px-1 rounded text-zinc-400">Enter</kbd> to submit
-        </div>
-      </div>
-
-      {/* Docked Bottom User Profile Bar */}
-      <div className="h-14 px-3 bg-black border-t border-[#18191c] flex items-center justify-between shrink-0">
-        <div
-          onClick={onOpenProfile}
-          className="flex items-center gap-2.5 min-w-0 p-1 -ml-1 rounded hover:bg-discordMid/70 cursor-pointer transition flex-1"
-          title="Click to edit profile"
-        >
-          <div className="relative shrink-0">
-            <div
-              className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs text-white shadow overflow-hidden"
-              style={{ backgroundColor: user.avatarUrl ? undefined : user.avatarColor }}
-            >
-              {user.avatarUrl ? (
-                <img src={user.avatarUrl} alt={user.displayName} className="w-full h-full object-cover" />
-              ) : (
-                user.displayName ? user.displayName[0].toUpperCase() : 'U'
-              )}
-            </div>
-            <div
-              className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-black ${getStatusColor(
-                user.status
-              )}`}
-            />
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-semibold text-white truncate hover:underline">
-              {user.displayName}
-            </div>
-            <div className="text-[10px] text-discordMuted truncate flex items-center gap-1">
-              <span className="font-mono text-discordBlurple">{user.role}</span>
-              <span>&bull;</span>
-              <span className="capitalize">{user.status.toLowerCase()}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            onClick={onOpenProfile}
-            title="User Settings & Role"
-            className="p-1.5 rounded text-discordMuted hover:text-white hover:bg-discordMid transition"
-          >
-            <Settings className="w-4 h-4" />
-          </button>
-          <button
-            onClick={onLogout}
-            title="Log Out"
-            className="p-1.5 rounded text-discordMuted hover:text-discordRed hover:bg-discordMid transition"
-          >
-            <LogOut className="w-4 h-4" />
+          <button type="submit" disabled={!inputQuestion.trim() || isLoading} aria-label="Send question" className="rounded-md p-1 text-slate-500 transition hover:text-indigo-200 disabled:opacity-30">
+            <Send className="h-4 w-4" />
           </button>
         </div>
-      </div>
+      </form>
     </aside>
   );
 };

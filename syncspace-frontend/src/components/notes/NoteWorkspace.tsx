@@ -1,15 +1,10 @@
-import React, { useState, useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { Note, Role, User, NoteCollaborator, ContentBlock } from '../../types';
 import { InlineBlockEditor } from './InlineBlockEditor';
 import { RoleManagerModal } from './RoleManagerModal';
 import {
-  FileText,
   Plus,
-  Share2,
   Trash2,
-  Check,
-  ChevronDown,
-  ShieldCheck,
   FolderOpen,
   Image as ImageIcon,
   Upload,
@@ -37,31 +32,24 @@ const COVER_PRESETS = [
 ];
 
 interface NoteWorkspaceProps {
-  notes: Note[];
   activeNote: Note | null;
   currentUser: User;
   simulatedRole: Role | null;
-  onSelectNote: (note: Note) => void;
   onCreateNote: () => void;
   onUpdateNote: (updatedNote: Note) => void;
-  onDeleteNote: (noteId: string) => void;
-  onSimulateRoleChange: (role: Role | null) => void;
+  isRoleModalOpen: boolean;
+  onRoleModalClose: () => void;
 }
 
 export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
-  notes,
   activeNote,
   currentUser,
   simulatedRole,
-  onSelectNote,
   onCreateNote,
   onUpdateNote,
-  onDeleteNote,
-  onSimulateRoleChange,
+  isRoleModalOpen,
+  onRoleModalClose,
 }) => {
-  const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
-  const [isNoteDropdownOpen, setIsNoteDropdownOpen] = useState(false);
-  const [isSavedToast, setIsSavedToast] = useState(false);
   const [isCoverModalOpen, setIsCoverModalOpen] = useState(false);
   const [customCoverUrl, setCustomCoverUrl] = useState('');
   const coverFileInputRef = useRef<HTMLInputElement>(null);
@@ -74,7 +62,6 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
         if (typeof reader.result === 'string') {
           const updated = { ...activeNote, coverImage: reader.result };
           onUpdateNote(updated);
-          triggerSaveToast();
           setIsCoverModalOpen(false);
         }
       };
@@ -86,7 +73,6 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
     if (!activeNote) return;
     const updated = { ...activeNote, coverImage: url };
     onUpdateNote(updated);
-    triggerSaveToast();
     setIsCoverModalOpen(false);
     setCustomCoverUrl('');
   };
@@ -95,7 +81,6 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
     if (!activeNote) return;
     const updated = { ...activeNote, coverImage: undefined };
     onUpdateNote(updated);
-    triggerSaveToast();
   };
 
   // Determine effective role: simulated role takes precedence for QA testing,
@@ -112,11 +97,6 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
   const isAdmin = effectiveRole === 'ADMIN';
   const canEdit = effectiveRole === 'ADMIN' || effectiveRole === 'EDITOR';
 
-  const triggerSaveToast = () => {
-    setIsSavedToast(true);
-    setTimeout(() => setIsSavedToast(false), 2000);
-  };
-
   const handleTitleChange = (newTitle: string) => {
     if (!activeNote || !canEdit) return;
     const updated = { ...activeNote, title: newTitle };
@@ -127,14 +107,12 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
     if (!activeNote || !canEdit) return;
     const updated = { ...activeNote, blocks: newBlocks };
     onUpdateNote(updated);
-    triggerSaveToast();
   };
 
   const handleCollaboratorsUpdate = (collaborators: NoteCollaborator[]) => {
     if (!activeNote || !isAdmin) return;
     const updated = { ...activeNote, collaborators };
     onUpdateNote(updated);
-    triggerSaveToast();
   };
 
   const handleAddComment = (commentText: string) => {
@@ -183,133 +161,9 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
   }
 
   return (
-    <div className="w-full h-full flex flex-col bg-black overflow-hidden">
-      {/* Top Header Bar */}
-      <header className="h-14 px-4 bg-black border-b border-[#18191c] flex items-center justify-between gap-3 shrink-0 shadow-sm z-10">
-        {/* Note Selector & Category */}
-        <div className="flex items-center gap-3 min-w-0">
-          {/* Note Switcher Dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => setIsNoteDropdownOpen(!isNoteDropdownOpen)}
-              className="flex items-center gap-2 px-3 py-1.5 rounded bg-[#0a0a0c] hover:bg-[#141518] border border-[#1c1d22] text-xs font-semibold text-white transition max-w-[220px]"
-            >
-              <FileText className="w-3.5 h-3.5 text-discordBlurple shrink-0" />
-              <span className="truncate">{activeNote.title}</span>
-              <ChevronDown className="w-3.5 h-3.5 text-discordMuted shrink-0 ml-1" />
-            </button>
-
-            {isNoteDropdownOpen && (
-              <div className="absolute left-0 mt-1 w-64 bg-[#0a0a0c] border border-[#1c1d22] rounded-lg shadow-2xl py-1 z-30 animate-fadeIn">
-                <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-discordMuted border-b border-[#1c1d22] mb-1">
-                  Workspace Notes ({notes.length})
-                </div>
-                {notes.map((n) => (
-                  <button
-                    key={n.id}
-                    onClick={() => {
-                      onSelectNote(n);
-                      setIsNoteDropdownOpen(false);
-                    }}
-                    className={`w-full px-3 py-2 text-xs text-left flex items-center justify-between hover:bg-[#141518] transition ${
-                      n.id === activeNote.id
-                        ? 'bg-[#141518] text-white font-semibold'
-                        : 'text-discordText'
-                    }`}
-                  >
-                    <span className="truncate">{n.title}</span>
-                    <span className="text-[10px] text-discordMuted shrink-0 ml-2">
-                      {n.category}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Create New Note Button (Admin / Editor) */}
-          {canEdit && (
-            <button
-              onClick={onCreateNote}
-              title="Create New Note"
-              className="p-1.5 rounded bg-[#0a0a0c] hover:bg-[#141518] text-discordMuted hover:text-white border border-[#1c1d22] transition"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-          )}
-
-          {/* Saved indicator */}
-          {isSavedToast && (
-            <span className="text-[11px] text-discordGreen flex items-center gap-1 font-medium animate-fadeIn">
-              <Check className="w-3.5 h-3.5" /> Saved
-            </span>
-          )}
-        </div>
-
-        {/* Right Header Controls (Role Simulator, RBAC badge, Share/Manage, Delete) */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          {/* QA Role Simulator Dropdown */}
-          <div className="flex items-center gap-1.5 bg-discordDark px-2 py-1 rounded border border-discordHover">
-            <span className="text-[10px] uppercase font-bold text-discordMuted flex items-center gap-1">
-              <ShieldCheck className="w-3 h-3 text-discordBlurple" /> Simulate:
-            </span>
-            <select
-              value={simulatedRole || ''}
-              onChange={(e) =>
-                onSimulateRoleChange(e.target.value ? (e.target.value as Role) : null)
-              }
-              className="bg-discordMid text-[11px] font-semibold text-white rounded px-1.5 py-0.5 outline-none cursor-pointer border border-discordHover"
-              title="Simulate role permissions for quick testing"
-            >
-              <option value="">Actual ({currentUser.role})</option>
-              <option value="ADMIN">ADMIN</option>
-              <option value="EDITOR">EDITOR</option>
-              <option value="COMMENTER">COMMENTER</option>
-              <option value="VIEWER">VIEWER</option>
-            </select>
-          </div>
-
-          {/* Active Role Badge */}
-          <div
-            className={`text-xs px-2.5 py-1 rounded font-bold border ${
-              effectiveRole === 'ADMIN'
-                ? 'bg-discordBlurple/20 text-discordBlurple border-discordBlurple/40'
-                : effectiveRole === 'EDITOR'
-                ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
-                : effectiveRole === 'COMMENTER'
-                ? 'bg-amber-500/20 text-amber-400 border-amber-500/40'
-                : 'bg-zinc-500/20 text-zinc-400 border-zinc-500/40'
-            }`}
-          >
-            {effectiveRole}
-          </div>
-
-          {/* Manage Roles / Share Button (Visible only to ADMIN) */}
-          {isAdmin && (
-            <button
-              onClick={() => setIsRoleModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-discordBlurple hover:bg-discordBlurple/90 text-white text-xs font-semibold transition shadow"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>Share & Roles</span>
-            </button>
-          )}
-
-          {/* Delete Note Button (Visible only to ADMIN) */}
-          {isAdmin && (
-            <button
-              onClick={() => onDeleteNote(activeNote.id)}
-              title="Delete Note (Admin only)"
-              className="p-1.5 rounded bg-discordDark hover:bg-discordRed text-discordMuted hover:text-white border border-discordHover hover:border-discordRed transition"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      </header>
-
-      {/* Main Note Canvas Body */}
-      <main className="flex-1 overflow-y-auto p-6 max-w-4xl w-full mx-auto">
+    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#0b0e14]">
+      <main className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8">
+        <div className="mx-auto w-full max-w-[820px]">
         {/* Hidden Cover File Input */}
         <input
           ref={coverFileInputRef}
@@ -413,6 +267,7 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
           onAddComment={handleAddComment}
           onDeleteComment={handleDeleteComment}
         />
+        </div>
       </main>
 
       {/* Cover Image Selector Modal */}
@@ -505,7 +360,7 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
       {/* Role Manager Modal (Visible to ADMIN) */}
       <RoleManagerModal
         isOpen={isRoleModalOpen}
-        onClose={() => setIsRoleModalOpen(false)}
+        onClose={onRoleModalClose}
         collaborators={activeNote.collaborators}
         onUpdateCollaborators={handleCollaboratorsUpdate}
       />

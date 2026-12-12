@@ -30,7 +30,42 @@ import {
   Check,
   Upload,
   Link2,
+  GripVertical,
 } from 'lucide-react';
+import { CustomDropdown, DropdownOption } from '../ui/CustomDropdown';
+
+const CODE_LANGUAGES: DropdownOption<string>[] = [
+  { value: 'typescript', label: 'TypeScript' },
+  { value: 'javascript', label: 'JavaScript' },
+  { value: 'java', label: 'Java (Spring Boot)' },
+  { value: 'python', label: 'Python' },
+  { value: 'json', label: 'JSON' },
+  { value: 'bash', label: 'Bash / Shell' },
+  { value: 'yaml', label: 'YAML / Docker' },
+];
+
+const SLASH_COMMANDS: { type: BlockType; label: string }[] = [
+  { type: 'HEADING', label: 'Heading' },
+  { type: 'PARAGRAPH', label: 'Text' },
+  { type: 'CHECKLIST', label: 'Checklist' },
+  { type: 'CODE', label: 'Code block' },
+  { type: 'IMAGE', label: 'Image' },
+  { type: 'DOCUMENT', label: 'Document' },
+];
+
+const CODE_TOKEN_PATTERN = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/|`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b\d+(?:\.\d+)?\b|\b(?:const|let|var|function|return|if|else|for|while|class|new|import|from|export|default|async|await|public|private|static|void|null|undefined|true|false|this|extends|implements|interface|package|int|String|boolean|def|print|try|catch|throw|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|return)\b)/gi;
+
+const renderHighlightedCode = (code: string) => code.split(CODE_TOKEN_PATTERN).map((token, index) => {
+  if (!token) return null;
+  let tokenClass = '';
+  if (/^(\/\/|#|\/\*)/.test(token)) tokenClass = 'text-slate-500 italic';
+  else if (/^(["'`])/.test(token)) tokenClass = 'text-amber-200';
+  else if (/^\d/.test(token)) tokenClass = 'text-orange-200';
+  else if (/^(?:const|let|var|function|return|if|else|for|while|class|new|import|from|export|default|async|await|public|private|static|void|null|undefined|true|false|this|extends|implements|interface|package|int|String|boolean|def|print|try|catch|throw|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE)$/i.test(token)) {
+    tokenClass = 'text-indigo-300';
+  }
+  return <span key={index} className={tokenClass}>{token}</span>;
+});
 
 interface InlineBlockEditorProps {
   blocks: ContentBlock[];
@@ -59,6 +94,8 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
   const [editingImageUrlBlockId, setEditingImageUrlBlockId] = useState<string | null>(null);
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [documentUploadError, setDocumentUploadError] = useState<{ blockId: string; message: string } | null>(null);
+  const [slashMenu, setSlashMenu] = useState<{ blockId: string; query: string } | null>(null);
+  const [draggingBlockId, setDraggingBlockId] = useState<string | null>(null);
 
   const permissions = ROLE_DEFINITIONS[effectiveRole];
   const canEdit = permissions.canEdit;
@@ -189,6 +226,49 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
     onUpdateBlocks(updated);
   };
 
+  const moveBlockToIndex = (sourceId: string, targetIndex: number) => {
+    if (!canEdit) return;
+    const sourceIndex = blocks.findIndex((block) => block.id === sourceId);
+    if (sourceIndex < 0 || sourceIndex === targetIndex) return;
+    const updated = [...blocks];
+    const [moved] = updated.splice(sourceIndex, 1);
+    updated.splice(sourceIndex < targetIndex ? targetIndex - 1 : targetIndex, 0, moved);
+    onUpdateBlocks(updated);
+    setDraggingBlockId(null);
+  };
+
+  const applySlashCommand = (blockId: string, index: number, type: BlockType) => {
+    if (!canEdit) return;
+    const defaults: Record<BlockType, Pick<ContentBlock, 'content' | 'metadata'>> = {
+      HEADING: { content: '', metadata: { level: 2 } },
+      PARAGRAPH: { content: '' },
+      CHECKLIST: { content: '', metadata: { checked: false } },
+      CODE: { content: '// Write your code snippet here...', metadata: { language: 'typescript' } },
+      IMAGE: { content: 'Image', metadata: { url: '' } },
+      DOCUMENT: { content: '', metadata: { fileName: '', fileSize: '', fileType: '' } },
+    };
+    const updated = [...blocks];
+    updated[index] = { id: blockId, type, ...defaults[type] };
+    if (type === 'IMAGE' || type === 'DOCUMENT') {
+      updated.splice(index + 1, 0, {
+        id: `b-p-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        type: 'PARAGRAPH',
+        content: '',
+      });
+    }
+    onUpdateBlocks(updated);
+    setSlashMenu(null);
+  };
+
+  const handleParagraphInput = (blockId: string, content: string) => {
+    if (canEdit && /^\/[a-z-]*$/i.test(content)) {
+      setSlashMenu({ blockId, query: content.slice(1).toLowerCase() });
+      return;
+    }
+    setSlashMenu(null);
+    updateBlockContent(blockId, content);
+  };
+
   // Delete block
   const deleteBlock = (id: string) => {
     if (!canEdit) return;
@@ -273,8 +353,8 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
     <div className="w-full flex flex-col space-y-6">
       {/* Top Toolbar for inserting at beginning or when empty */}
       {canEdit && (
-        <div className="sticky top-0 z-20 flex items-center gap-1.5 p-2 bg-[#0a0a0c]/95 backdrop-blur-md rounded-lg border border-[#1e1f24] shadow-2xl">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-discordMuted px-2">
+        <div className="sticky top-0 z-20 flex flex-wrap items-center gap-1.5 rounded-lg border border-white/[0.07] bg-[#0a0e15]/95 p-2 shadow-2xl backdrop-blur-md">
+          <span className="hidden px-2 text-[11px] font-bold uppercase tracking-wider text-discordMuted sm:inline">
             Insert Block:
           </span>
           <button
@@ -337,7 +417,14 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
         {blocks.map((block, index) => (
           <div
             key={block.id}
-            className="group relative rounded-lg p-2.5 transition-colors border border-transparent hover:border-discordHover/60 hover:bg-discordMid/30"
+            onDragOver={(event) => {
+              if (draggingBlockId) event.preventDefault();
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              if (draggingBlockId) moveBlockToIndex(draggingBlockId, index);
+            }}
+            className={`group relative rounded-lg border border-transparent p-2.5 transition-colors hover:border-discordHover/60 hover:bg-discordMid/30 ${draggingBlockId === block.id ? 'opacity-40' : ''}`}
           >
             {/* Block Action Controls (Drag, Reorder, Delete, Insert Below) */}
             {canEdit && (
@@ -412,6 +499,22 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
 
                 <button
                   type="button"
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', block.id);
+                    setDraggingBlockId(block.id);
+                  }}
+                  onDragEnd={() => setDraggingBlockId(null)}
+                  aria-label={`Drag block ${index + 1} to reorder`}
+                  title="Drag to reorder"
+                  className="cursor-grab rounded p-1 text-discordMuted transition hover:bg-discordMid hover:text-white active:cursor-grabbing"
+                >
+                  <GripVertical className="h-3 w-3" />
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => moveBlock(index, 'UP')}
                   disabled={index === 0}
                   className="p-1 hover:text-white rounded hover:bg-discordMid text-discordMuted disabled:opacity-30 transition"
@@ -466,17 +569,40 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
 
             {/* 2. PARAGRAPH */}
             {block.type === 'PARAGRAPH' && (
-              <div>
+              <div className="relative">
                 <textarea
                   rows={Math.max(1, Math.min(10, Math.ceil((block.content.length || 1) / 80)))}
                   disabled={!canEdit}
-                  value={block.content}
-                  placeholder={canEdit ? "Type notes or use markdown... Click '+ Below' to add media." : ''}
-                  onChange={(e) => updateBlockContent(block.id, e.target.value)}
+                  value={slashMenu?.blockId === block.id ? `/${slashMenu.query}` : block.content}
+                  placeholder={canEdit ? "Type notes or use / for blocks..." : ''}
+                  onChange={(e) => handleParagraphInput(block.id, e.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape' && slashMenu?.blockId === block.id) setSlashMenu(null);
+                  }}
                   className={`w-full bg-transparent border-none outline-none text-sm text-discordText placeholder-discordMuted/40 leading-relaxed resize-none ${
                     !canEdit ? 'cursor-default' : ''
                   }`}
                 />
+                {slashMenu?.blockId === block.id && (
+                  <div role="menu" aria-label="Insert a block" className="absolute left-0 top-full z-40 mt-1 w-52 rounded-xl border border-white/10 bg-[#151a25]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                    {SLASH_COMMANDS
+                      .filter((command) => command.label.toLowerCase().startsWith(slashMenu.query))
+                      .map((command) => (
+                        <button
+                          key={command.type}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => applySlashCommand(block.id, index, command.type)}
+                          className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs text-slate-300 transition hover:bg-indigo-300/10 hover:text-white"
+                        >
+                          /{command.label.toLowerCase()}
+                        </button>
+                      ))}
+                    {!SLASH_COMMANDS.some((command) => command.label.toLowerCase().startsWith(slashMenu.query)) && (
+                      <p className="px-2.5 py-2 text-[11px] text-slate-500">No matching block</p>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -512,19 +638,13 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
                   <div className="flex items-center gap-2">
                     <Code2 className="w-3.5 h-3.5 text-discordYellow" />
                     {canEdit ? (
-                      <select
+                      <CustomDropdown
                         value={block.metadata?.language || 'typescript'}
-                        onChange={(e) => updateBlockMetadata(block.id, { language: e.target.value })}
-                        className="bg-discordMid text-[11px] text-discordText rounded px-1.5 py-0.5 outline-none cursor-pointer"
-                      >
-                        <option value="typescript">TypeScript</option>
-                        <option value="javascript">JavaScript</option>
-                        <option value="java">Java (Spring Boot)</option>
-                        <option value="python">Python</option>
-                        <option value="json">JSON</option>
-                        <option value="bash">Bash / Shell</option>
-                        <option value="yaml">YAML / Docker</option>
-                      </select>
+                        options={CODE_LANGUAGES}
+                        onChange={(language) => updateBlockMetadata(block.id, { language })}
+                        ariaLabel="Code language"
+                        className="text-[11px]"
+                      />
                     ) : (
                       <span className="font-mono uppercase text-[10px] text-discordYellow font-bold">
                         {block.metadata?.language || 'CODE'}
@@ -550,13 +670,21 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
                     )}
                   </button>
                 </div>
-                <textarea
-                  rows={Math.max(3, (block.content.match(/\n/g) || []).length + 1)}
-                  disabled={!canEdit}
-                  value={block.content}
-                  onChange={(e) => updateBlockContent(block.id, e.target.value)}
-                  className="w-full p-3 bg-discordDark font-mono text-xs text-emerald-400 outline-none leading-relaxed resize-none"
-                />
+                <div className="relative">
+                  <pre aria-hidden="true" className="pointer-events-none absolute inset-0 m-0 overflow-hidden whitespace-pre-wrap break-words rounded-b-lg bg-discordDark p-3 font-mono text-xs leading-relaxed">
+                    {renderHighlightedCode(block.content)}
+                    {block.content.endsWith('\n') ? '\u00a0' : null}
+                  </pre>
+                  <textarea
+                    rows={Math.max(3, (block.content.match(/\n/g) || []).length + 1)}
+                    disabled={!canEdit}
+                    value={block.content}
+                    onChange={(e) => updateBlockContent(block.id, e.target.value)}
+                    aria-label={`${block.metadata?.language || 'Code'} code`}
+                    spellCheck={false}
+                    className={`relative z-10 w-full resize-none overflow-hidden rounded-b-lg bg-transparent p-3 font-mono text-xs leading-relaxed outline-none ${canEdit ? 'text-transparent caret-emerald-300 selection:bg-indigo-400/30' : 'text-transparent'}`}
+                  />
+                </div>
               </div>
             )}
 

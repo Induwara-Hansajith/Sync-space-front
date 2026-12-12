@@ -65,6 +65,45 @@ export interface Note {
   collaborators: NoteCollaborator[];
 }
 
+export interface Server {
+  id: string;
+  name: string;
+  description: string;
+  icon?: string;
+  accentColor: string;
+  role: 'OWNER' | 'ADMIN' | 'MEMBER';
+  memberCount: number;
+}
+
+export type ChannelType = 'TEXT' | 'NOTE' | 'SHARED_DOC';
+
+export interface Channel {
+  id: string;
+  serverId: string;
+  name: string;
+  category: string;
+  type: ChannelType;
+  description?: string;
+  noteId?: string;
+  roomId: string;
+}
+
+export interface WorkspaceInvite {
+  code: string;
+  expiresAt: string;
+}
+
+export interface NoteDocument extends Note {
+  serverId: string;
+  channelId: string;
+}
+
+export interface AIAssistantAction {
+  id: 'SUMMARIZE' | 'TASKS' | 'MEETING_NOTES' | 'EXPLAIN_CODE';
+  label: string;
+  description: string;
+}
+
 export interface ChatMessage {
   id: string;
   room: string;
@@ -84,7 +123,7 @@ export interface AiMessage {
   content: string;
   timestamp: string;
   isActionOutput?: boolean;
-  actionType?: 'SUMMARIZE' | 'TASKS' | 'ASK';
+  actionType?: 'SUMMARIZE' | 'TASKS' | 'MEETING_NOTES' | 'EXPLAIN_CODE' | 'ASK';
 }
 
 export interface RolePermissions {

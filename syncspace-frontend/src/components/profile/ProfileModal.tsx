@@ -12,6 +12,14 @@ import {
   Upload,
   Link2,
 } from 'lucide-react';
+import { CustomDropdown, DropdownOption } from '../ui/CustomDropdown';
+
+const STATUS_OPTIONS: DropdownOption<UserStatus>[] = [
+  { value: 'ONLINE', label: 'Online' },
+  { value: 'IDLE', label: 'Idle' },
+  { value: 'DND', label: 'Do Not Disturb' },
+  { value: 'OFFLINE', label: 'Invisible' },
+];
 
 interface ProfileModalProps {
   user: User;
@@ -270,16 +278,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
               <label className="block text-xs font-bold uppercase tracking-wider text-discordMuted mb-1 flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5" /> Status
               </label>
-              <select
+              <CustomDropdown
                 value={status}
-                onChange={(e) => setStatus(e.target.value as UserStatus)}
-                className="w-full bg-discordDark border border-discordHover focus:border-discordBlurple rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
-              >
-                <option value="ONLINE">Online</option>
-                <option value="IDLE">Idle</option>
-                <option value="DND">Do Not Disturb</option>
-                <option value="OFFLINE">Invisible</option>
-              </select>
+                onChange={setStatus}
+                options={STATUS_OPTIONS}
+                ariaLabel="Presence status"
+                className="w-full"
+              />
             </div>
           </div>
 

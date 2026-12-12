@@ -1,5 +1,15 @@
 import axios from 'axios';
-import { Note, ContentBlock, Comment, NoteCollaborator, ChatMessage, User } from '../types';
+import {
+  Note,
+  ContentBlock,
+  Comment,
+  NoteCollaborator,
+  ChatMessage,
+  User,
+  Server,
+  Channel,
+  WorkspaceInvite,
+} from '../types';
 
 const GATEWAY_URL = import.meta.env.VITE_API_GATEWAY_URL || '';
 const MOCK_MODE = import.meta.env.VITE_ENABLE_MOCK_MODE === 'true';
@@ -525,6 +535,129 @@ export const notesApi = {
   },
 };
 
+interface WorkspaceRecord {
+  id: string;
+  name: string;
+  description?: string | null;
+  accentColor?: string | null;
+  role: Server['role'];
+  memberCount: number;
+  createdAt: string;
+}
+
+interface ChannelRecord {
+  id: string;
+  workspaceId: string;
+  name: string;
+  category: string;
+  type: 'TEXT' | 'NOTE';
+  noteId?: string | null;
+  roomId: string;
+  createdAt: string;
+}
+
+export const workspacesApi = {
+  async getWorkspaces(): Promise<Server[]> {
+    const response = await apiClient.get<WorkspaceRecord[]>('/api/workspaces');
+    return response.data.map((workspace) => ({
+      id: workspace.id,
+      name: workspace.name,
+      description: workspace.description || '',
+      accentColor: workspace.accentColor || '#818cf8',
+      role: workspace.role,
+      memberCount: workspace.memberCount,
+    }));
+  },
+
+  async createWorkspace(input: { name: string; description?: string }): Promise<Server> {
+    const response = await apiClient.post<WorkspaceRecord>('/api/workspaces', input);
+    const workspace = response.data;
+    return {
+      id: workspace.id,
+      name: workspace.name,
+      description: workspace.description || '',
+      accentColor: workspace.accentColor || '#818cf8',
+      role: workspace.role,
+      memberCount: workspace.memberCount,
+    };
+  },
+
+  async joinWorkspace(code: string): Promise<Server> {
+    const response = await apiClient.post<WorkspaceRecord>('/api/workspaces/join', { code });
+    const workspace = response.data;
+    return {
+      id: workspace.id,
+      name: workspace.name,
+      description: workspace.description || '',
+      accentColor: workspace.accentColor || '#818cf8',
+      role: workspace.role,
+      memberCount: workspace.memberCount,
+    };
+  },
+
+  async getChannels(workspaceId: string): Promise<Channel[]> {
+    const response = await apiClient.get<ChannelRecord[]>(`/api/workspaces/${encodeURIComponent(workspaceId)}/channels`);
+    return response.data.map((channel) => ({
+      id: channel.id,
+      serverId: channel.workspaceId,
+      name: channel.name,
+      category: channel.category,
+      type: channel.type,
+      noteId: channel.noteId || undefined,
+      roomId: channel.roomId,
+    }));
+  },
+
+  async createChannel(
+    workspaceId: string,
+    input: {
+      name: string;
+      category?: string;
+      type: 'TEXT' | 'NOTE';
+      title?: string;
+      noteCategory?: string;
+      coverImage?: string;
+      blocks?: ContentBlock[];
+      noteId?: string;
+    }
+  ): Promise<Channel> {
+    const response = await apiClient.post<ChannelRecord>(
+      `/api/workspaces/${encodeURIComponent(workspaceId)}/channels`,
+      input
+    );
+    return {
+      id: response.data.id,
+      serverId: response.data.workspaceId,
+      name: response.data.name,
+      category: response.data.category,
+      type: response.data.type,
+      noteId: response.data.noteId || undefined,
+      roomId: response.data.roomId,
+    };
+  },
+
+  async createInvite(workspaceId: string): Promise<WorkspaceInvite> {
+    const response = await apiClient.post<WorkspaceInvite>(
+      `/api/workspaces/${encodeURIComponent(workspaceId)}/invites`
+    );
+    return response.data;
+  },
+
+  async revokeInvite(workspaceId: string): Promise<void> {
+    await apiClient.delete(`/api/workspaces/${encodeURIComponent(workspaceId)}/invites`);
+  },
+
+  async deleteChannel(workspaceId: string, channelId: string): Promise<void> {
+    await apiClient.delete(
+      `/api/workspaces/${encodeURIComponent(workspaceId)}/channels/${encodeURIComponent(channelId)}`
+    );
+  },
+
+  async leaveWorkspace(workspaceId: string): Promise<void> {
+    await apiClient.post(`/api/workspaces/${encodeURIComponent(workspaceId)}/leave`);
+  },
+};
+
 // ==========================================
 // CHAT REST API (FOR RECENT MESSAGES)
 // ==========================================
@@ -532,6 +665,9 @@ interface ChatHistoryRecord {
   id: string;
   noteId: string;
   senderId: string;
+  senderName?: string | null;
+  senderRole?: ChatMessage['senderRole'] | null;
+  senderAvatarColor?: string | null;
   content: string;
   timestamp: string;
 }
@@ -545,9 +681,9 @@ export const chatApi = {
         id: message.id,
         room: message.noteId,
         senderId: message.senderId,
-        senderName: message.senderId === 'AI_BOT' ? 'SyncBot AI' : message.senderId,
-        senderRole: 'VIEWER',
-        senderAvatarColor: '#5865F2',
+        senderName: message.senderName || (message.senderId === 'AI_BOT' ? 'SyncSpace AI' : message.senderId),
+        senderRole: message.senderRole || (message.senderId === 'AI_BOT' ? 'ADMIN' : 'VIEWER'),
+        senderAvatarColor: message.senderAvatarColor || '#5865F2',
         content: message.content,
         timestamp: message.timestamp,
         isBot: message.senderId === 'AI_BOT',
@@ -585,24 +721,32 @@ const requestAiAnswer = async (question: string, context?: string): Promise<stri
   }
 };
 
+const requestAiCommand = async (command: 'summarize' | 'tasks', payload: string): Promise<string> => {
+  try {
+    const response = await apiClient.post<{ result: string }>('/api/ai/command', { command, payload });
+    if (!response.data.result.trim()) {
+      throw new Error('AI service returned an empty response.');
+    }
+    setBackendStatus(true);
+    return response.data.result;
+  } catch (err) {
+    setBackendStatus(false);
+    throw err;
+  }
+};
+
 export const aiApi = {
   async askChatQuestion(question: string): Promise<{ answer: string }> {
     return { answer: await requestAiAnswer(question) };
   },
 
   async summarizeNote(title: string, blocks: ContentBlock[]): Promise<{ summary: string }> {
-    const summary = await requestAiAnswer(
-      'Summarize this note concisely and include its most important takeaways.',
-      formatNoteContext(title, blocks)
-    );
+    const summary = await requestAiCommand('summarize', formatNoteContext(title, blocks));
     return { summary };
   },
 
   async extractTasks(title: string, blocks: ContentBlock[]): Promise<{ tasks: string }> {
-    const tasks = await requestAiAnswer(
-      'Extract the actionable tasks from this note as a concise checklist. Do not invent tasks that are not supported by the note.',
-      formatNoteContext(title, blocks)
-    );
+    const tasks = await requestAiCommand('tasks', formatNoteContext(title, blocks));
     return { tasks };
   },
 

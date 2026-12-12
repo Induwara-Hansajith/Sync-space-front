@@ -1,6 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NoteCollaborator, Role, ROLE_DEFINITIONS } from '../../types';
 import { X, Shield, UserPlus, Trash2, Check, Users } from 'lucide-react';
+import { CustomDropdown, DropdownOption } from '../ui/CustomDropdown';
+
+const ROLE_OPTIONS: DropdownOption<Role>[] = [
+  { value: 'ADMIN', label: 'ADMIN — Full management & delete' },
+  { value: 'EDITOR', label: 'EDITOR — Full block editing & media' },
+  { value: 'COMMENTER', label: 'COMMENTER — Read-only blocks + comments' },
+  { value: 'VIEWER', label: 'VIEWER — Strictly read-only viewer' },
+];
+
+const ROLE_SHORT_OPTIONS: DropdownOption<Role>[] = ROLE_OPTIONS.map((option) => ({
+  ...option,
+  label: option.value,
+  description: undefined,
+}));
 
 interface RoleManagerModalProps {
   isOpen: boolean;
@@ -19,6 +33,10 @@ export const RoleManagerModal: React.FC<RoleManagerModalProps> = ({
   const [newEmail, setNewEmail] = useState('');
   const [newName, setNewName] = useState('');
   const [newRole, setNewRole] = useState<Role>('EDITOR');
+
+  useEffect(() => {
+    if (isOpen) setItems(collaborators);
+  }, [collaborators, isOpen]);
 
   if (!isOpen) return null;
 
@@ -110,16 +128,13 @@ export const RoleManagerModal: React.FC<RoleManagerModalProps> = ({
               />
             </div>
             <div className="flex items-center gap-2">
-              <select
+              <CustomDropdown
                 value={newRole}
-                onChange={(e) => setNewRole(e.target.value as Role)}
-                className="flex-1 bg-discordMid border border-discordHover focus:border-discordBlurple rounded px-2.5 py-1.5 text-xs text-white outline-none cursor-pointer"
-              >
-                <option value="ADMIN">ADMIN — Full management & delete</option>
-                <option value="EDITOR">EDITOR — Full block editing & media</option>
-                <option value="COMMENTER">COMMENTER — Read-only blocks + comments</option>
-                <option value="VIEWER">VIEWER — Strictly read-only viewer</option>
-              </select>
+                options={ROLE_OPTIONS}
+                onChange={setNewRole}
+                ariaLabel="New collaborator role"
+                className="min-w-0 flex-1"
+              />
               <button
                 type="submit"
                 className="px-3 py-1.5 text-xs font-medium rounded bg-discordBlurple hover:bg-discordBlurple/90 text-white transition flex items-center gap-1 shadow shrink-0"
@@ -160,16 +175,13 @@ export const RoleManagerModal: React.FC<RoleManagerModalProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <select
+                      <CustomDropdown
                         value={collab.role}
-                        onChange={(e) => handleRoleChange(collab.userId, e.target.value as Role)}
-                        className={`text-xs px-2 py-1 rounded border outline-none cursor-pointer bg-discordMid ${roleDef.badgeClass}`}
-                      >
-                        <option value="ADMIN">ADMIN</option>
-                        <option value="EDITOR">EDITOR</option>
-                        <option value="COMMENTER">COMMENTER</option>
-                        <option value="VIEWER">VIEWER</option>
-                      </select>
+                        options={ROLE_SHORT_OPTIONS}
+                        onChange={(role) => handleRoleChange(collab.userId, role)}
+                        ariaLabel={`Role for ${collab.displayName}`}
+                        className={roleDef.badgeClass}
+                      />
 
                       <button
                         onClick={() => handleRemove(collab.userId)}
