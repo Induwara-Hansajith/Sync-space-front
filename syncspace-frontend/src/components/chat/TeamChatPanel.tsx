@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { User, ChatMessage } from '../../types';
 import { webSocketService, ConnectionStatus } from '../../services/websocket';
-import { chatApi } from '../../services/api';
+import { aiApi, chatApi } from '../../services/api';
 import {
   Hash,
   Send,
@@ -73,6 +73,8 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
     if (!inputMessage.trim()) return;
 
     const content = inputMessage.trim();
+    const aiMentioned = /(^|\s)@ai\b/i.test(content);
+    const aiQuestion = content.replace(/(^|\s)@ai\b/gi, ' ').trim();
     const sent = webSocketService.sendMessage(currentChannel, {
       room: currentChannel,
       senderId: currentUser.id,
@@ -84,8 +86,36 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
     if (sent) {
       setInputMessage('');
       setChatError(null);
+      if (aiMentioned) {
+        if (aiQuestion) {
+          void askAi(currentChannel, aiQuestion);
+        } else {
+          setChatError('Add a question after @ai to get an AI response.');
+        }
+      }
     } else {
       setChatError('Chat service is disconnected. Your message was not sent.');
+    }
+  };
+
+  const askAi = async (room: string, question: string) => {
+    try {
+      const { answer } = await aiApi.askChatQuestion(question);
+      const sent = webSocketService.sendMessage(room, {
+        room,
+        senderId: 'syncspace-bot',
+        senderName: 'SyncBot AI',
+        senderRole: 'VIEWER',
+        senderAvatarColor: '#5865F2',
+        content: answer,
+        isBot: true,
+        botBadge: 'BOT',
+      });
+      if (!sent) {
+        setChatError('AI responded, but chat disconnected before the response could be shared.');
+      }
+    } catch {
+      setChatError('The AI service could not answer. Please try again later.');
     }
   };
 

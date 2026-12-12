@@ -1,12 +1,13 @@
 import axios from 'axios';
-import { Note, ContentBlock, Comment, NoteCollaborator, ChatMessage } from '../types';
+import { Note, ContentBlock, Comment, NoteCollaborator, ChatMessage, User } from '../types';
 
 const GATEWAY_URL = import.meta.env.VITE_API_GATEWAY_URL || '';
 const MOCK_MODE = import.meta.env.VITE_ENABLE_MOCK_MODE === 'true';
 
 export const apiClient = axios.create({
   baseURL: GATEWAY_URL,
-  timeout: 4000,
+  timeout: 15000,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -46,6 +47,53 @@ const isNote = (value: unknown): value is Note => {
     && Array.isArray(note.blocks)
     && Array.isArray(note.comments)
     && Array.isArray(note.collaborators);
+};
+
+export const authApi = {
+  async register(email: string, password: string, displayName: string): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>('/api/auth/register', {
+      email,
+      password,
+      displayName,
+    });
+    return response.data;
+  },
+
+  async verifyRegistration(email: string, code: string): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>('/api/auth/verify-registration', { email, code });
+    return response.data;
+  },
+
+  async login(email: string, password: string): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>('/api/auth/login', { email, password });
+    return response.data;
+  },
+
+  async verifyLogin(email: string, code: string): Promise<User> {
+    const response = await apiClient.post<User>('/api/auth/verify-login', { email, code });
+    return response.data;
+  },
+
+  async me(): Promise<User> {
+    const response = await apiClient.get<User>('/api/auth/me');
+    return response.data;
+  },
+
+  async updateProfile(user: User): Promise<User> {
+    const response = await apiClient.put<User>('/api/auth/profile', {
+      displayName: user.displayName,
+      status: user.status,
+      avatarColor: user.avatarColor,
+      avatarUrl: user.avatarUrl || '',
+      bannerUrl: user.bannerUrl || '',
+      bio: user.bio || '',
+    });
+    return response.data;
+  },
+
+  async logout(): Promise<void> {
+    await apiClient.post('/api/auth/logout');
+  },
 };
 
 // ==========================================
@@ -519,141 +567,51 @@ export const chatApi = {
 // ==========================================
 // AI ASSISTANT API
 // ==========================================
-export const aiApi = {
-  async summarizeNote(noteId: string, blocks: ContentBlock[]): Promise<{ summary: string; keyPoints: string[] }> {
-    try {
-      const res = await apiClient.post<{ summary: string; keyPoints: string[] }>('/api/ai/summarize', {
-        noteId,
-        blocks,
-      });
-      setBackendStatus(true);
-      return res.data;
-    } catch (err) {
-      setBackendStatus(false);
-      if (!MOCK_MODE) throw err;
-      // Fallback local intelligence parsing all blocks
-      const headings = blocks.filter((b) => b.type === 'HEADING').map((b) => b.content);
-      const paragraphs = blocks.filter((b) => b.type === 'PARAGRAPH').map((b) => b.content);
-      const checklists = blocks.filter((b) => b.type === 'CHECKLIST').map((b) => b.content);
-      const images = blocks.filter((b) => b.type === 'IMAGE');
-      const docs = blocks.filter((b) => b.type === 'DOCUMENT');
-      const codeBlocks = blocks.filter((b) => b.type === 'CODE');
+const formatNoteContext = (title: string, blocks: ContentBlock[]) => [
+  `Title: ${title}`,
+  ...blocks.map((block) =>
+    `${block.type}: ${block.content}${block.metadata ? ` (${JSON.stringify(block.metadata)})` : ''}`
+  ),
+].join('\n');
 
-      const keyPoints: string[] = [];
-      if (headings.length > 0) keyPoints.push(`Core focus on: "${headings[0]}"`);
-      if (checklists.length > 0) keyPoints.push(`Includes ${checklists.length} task item(s)`);
-      if (images.length > 0) keyPoints.push(`Contains visual diagrams/media: ${images[0].metadata?.caption || 'Image attached'}`);
-      if (docs.length > 0) keyPoints.push(`Attached specification: ${docs[0].metadata?.fileName || 'Document'}`);
-      if (codeBlocks.length > 0) keyPoints.push(`Features code snippets (${codeBlocks[0].metadata?.language || 'code'})`);
-
-      const summaryText = paragraphs.length > 0
-        ? paragraphs.slice(0, 2).join(' ')
-        : 'The active note defines workspace procedures, architectural components, and deliverables.';
-
-      return {
-        summary: `Executive Summary: ${summaryText}`,
-        keyPoints,
-      };
+const requestAiAnswer = async (question: string, context?: string): Promise<string> => {
+  try {
+    const response = await apiClient.post<{ answer: string }>('/api/ai/chat', { question, context });
+    if (!response.data.answer.trim()) {
+      throw new Error('AI service returned an empty response.');
     }
+    setBackendStatus(true);
+    return response.data.answer;
+  } catch (err) {
+    setBackendStatus(false);
+    throw err;
+  }
+};
+
+export const aiApi = {
+  async askChatQuestion(question: string): Promise<{ answer: string }> {
+    return { answer: await requestAiAnswer(question) };
   },
 
-  async extractTasks(noteId: string, blocks: ContentBlock[]): Promise<{ tasks: Array<{ task: string; priority: 'HIGH' | 'MEDIUM' | 'LOW'; sourceBlockId?: string }> }> {
-    try {
-      const res = await apiClient.post('/api/ai/tasks', { noteId, blocks });
-      setBackendStatus(true);
-      return res.data;
-    } catch (err) {
-      setBackendStatus(false);
-      if (!MOCK_MODE) throw err;
-      // Local fallback logic extracting tasks from checklist & paragraph items
-      const tasks: Array<{ task: string; priority: 'HIGH' | 'MEDIUM' | 'LOW'; sourceBlockId?: string }> = [];
+  async summarizeNote(title: string, blocks: ContentBlock[]): Promise<{ summary: string }> {
+    const summary = await requestAiAnswer(
+      'Summarize this note concisely and include its most important takeaways.',
+      formatNoteContext(title, blocks)
+    );
+    return { summary };
+  },
 
-      blocks.forEach((block) => {
-        if (block.type === 'CHECKLIST') {
-          const isDone = block.metadata?.checked;
-          tasks.push({
-            task: `${isDone ? '[Completed] ' : '[Pending] '}${block.content}`,
-            priority: block.content.toLowerCase().includes('gateway') || block.content.toLowerCase().includes('security') ? 'HIGH' : 'MEDIUM',
-            sourceBlockId: block.id,
-          });
-        } else if (block.type === 'DOCUMENT') {
-          tasks.push({
-            task: `Review documentation: ${block.metadata?.fileName || 'Attached document'}`,
-            priority: 'MEDIUM',
-            sourceBlockId: block.id,
-          });
-        } else if (block.type === 'CODE') {
-          tasks.push({
-            task: `Verify implementation & write unit tests for ${block.metadata?.language || 'code'} block`,
-            priority: 'HIGH',
-            sourceBlockId: block.id,
-          });
-        }
-      });
-
-      if (tasks.length === 0) {
-        tasks.push({
-          task: 'Review note content and establish action items with team members',
-          priority: 'LOW',
-        });
-      }
-
-      return { tasks };
-    }
+  async extractTasks(title: string, blocks: ContentBlock[]): Promise<{ tasks: string }> {
+    const tasks = await requestAiAnswer(
+      'Extract the actionable tasks from this note as a concise checklist. Do not invent tasks that are not supported by the note.',
+      formatNoteContext(title, blocks)
+    );
+    return { tasks };
   },
 
   async askQuestion(question: string, noteContext: { title: string; blocks: ContentBlock[] }): Promise<{ answer: string }> {
-    try {
-      const res = await apiClient.post<{ answer: string }>('/api/ai/ask', {
-        question,
-        context: noteContext,
-      });
-      setBackendStatus(true);
-      return res.data;
-    } catch (err) {
-      setBackendStatus(false);
-      if (!MOCK_MODE) throw err;
-      const q = question.toLowerCase();
-      const title = noteContext.title;
-      const blocks = noteContext.blocks;
-
-      // Smart semantic matching based on note blocks
-      if (q.includes('task') || q.includes('todo') || q.includes('checklist')) {
-        const checklists = blocks.filter((b) => b.type === 'CHECKLIST');
-        if (checklists.length > 0) {
-          const items = checklists.map((c) => `• ${c.content} (${c.metadata?.checked ? 'Completed' : 'Pending'})`).join('\n');
-          return {
-            answer: `Here are the active tasks in "${title}":\n\n${items}`,
-          };
-        }
-      }
-
-      if (q.includes('document') || q.includes('pdf') || q.includes('spec') || q.includes('file')) {
-        const docs = blocks.filter((b) => b.type === 'DOCUMENT');
-        if (docs.length > 0) {
-          const file = docs[0].metadata;
-          return {
-            answer: `The note references the file **${file?.fileName}** (${file?.fileSize || 'Standard file'}), which is linked inline in the document stream.`,
-          };
-        }
-      }
-
-      if (q.includes('architecture') || q.includes('gateway') || q.includes('route')) {
-        return {
-          answer: `Regarding the architecture in "${title}": The system uses Spring Cloud Gateway with dynamic routes for notes, chat, and AI microservices. Tokens are validated at the perimeter before proxying to downstream services.`,
-        };
-      }
-
-      // Contextual general reply
-      const textSnippets = blocks
-        .filter((b) => b.type === 'PARAGRAPH')
-        .map((b) => b.content)
-        .slice(0, 2)
-        .join(' ');
-
-      return {
-        answer: `Based on **${title}**: ${textSnippets || 'This note contains workspace collaboration blocks.'} To dive deeper, you can also use "Summarize Active Note" or "Extract Tasks" from the quick actions above.`,
-      };
-    }
+    return {
+      answer: await requestAiAnswer(question, formatNoteContext(noteContext.title, noteContext.blocks)),
+    };
   },
 };

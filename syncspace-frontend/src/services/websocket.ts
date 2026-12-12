@@ -131,49 +131,7 @@ class WebSocketService {
       body: JSON.stringify(fullMessage),
     });
 
-    // Detect @ai bot mentions: trigger public bot response in the room
-    this.handleAiBotMention(room, fullMessage);
     return true;
-  }
-
-  private handleAiBotMention(room: string, userMessage: ChatMessage) {
-    const content = userMessage.content.trim();
-    if (content.toLowerCase().includes('@ai')) {
-      const question = content.replace(/@ai/gi, '').trim();
-
-      // Simulate real-time bot response after short natural delay
-      setTimeout(() => {
-        let botReply = '';
-        const qLower = question.toLowerCase();
-
-        if (qLower.includes('status') || qLower.includes('health')) {
-          botReply = 'All microservices are functioning smoothly! Gateway, Notes-Service, and Chat-Service are reporting healthy.';
-        } else if (qLower.includes('summarize') || qLower.includes('note')) {
-          botReply = 'You can run a full private summary of the active note using the "Summarize Active Note" button on the left AI panel.';
-        } else if (qLower.includes('deploy') || qLower.includes('docker')) {
-          botReply = 'Docker Compose is configured for multi-stage build on port 3000 with Nginx serving static assets and proxying /api and /ws.';
-        } else if (!question) {
-          botReply = 'Yes? I am here! Ask me anything about your notes, architecture, or project tasks.';
-        } else {
-          botReply = `I received your question: "${question}". I am monitoring team activity and syncing changes across the workspace.`;
-        }
-
-        const botMessage: ChatMessage = {
-          id: `bot-${Date.now()}`,
-          room,
-          senderId: 'syncspace-bot',
-          senderName: 'SyncBot AI',
-          senderRole: 'ADMIN',
-          senderAvatarColor: '#5865F2',
-          content: botReply,
-          timestamp: new Date().toISOString(),
-          isBot: true,
-          botBadge: 'BOT',
-        };
-
-        this.dispatchMessage(room, botMessage);
-      }, 700);
-    }
   }
 
   public disconnect() {

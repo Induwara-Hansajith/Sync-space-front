@@ -40,6 +40,7 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [activeAction, setActiveAction] = useState<'SUMMARIZE' | 'TASKS' | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [requestError, setRequestError] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -52,11 +53,11 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
     if (!activeNote) return;
     setIsLoading(true);
     setActiveAction('SUMMARIZE');
+    setRequestError(null);
 
     try {
-      const result = await aiApi.summarizeNote(activeNote.id, activeNote.blocks);
-      const points = result.keyPoints.map((p) => `• ${p}`).join('\n');
-      const responseContent = `### 📋 Summary for "${activeNote.title}"\n\n${result.summary}\n\n**Key Takeaways:**\n${points}`;
+      const result = await aiApi.summarizeNote(activeNote.title, activeNote.blocks);
+      const responseContent = `### Summary for "${activeNote.title}"\n\n${result.summary}`;
 
       const aiMsg: AiMessage = {
         id: `ai-${Date.now()}`,
@@ -67,8 +68,8 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
         actionType: 'SUMMARIZE',
       };
       setMessages((prev) => [...prev, aiMsg]);
-    } catch (err) {
-      console.error('Error summarizing note:', err);
+    } catch {
+      setRequestError('The AI service could not summarize this note. Please try again later.');
     } finally {
       setIsLoading(false);
       setActiveAction(null);
@@ -80,13 +81,11 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
     if (!activeNote) return;
     setIsLoading(true);
     setActiveAction('TASKS');
+    setRequestError(null);
 
     try {
-      const result = await aiApi.extractTasks(activeNote.id, activeNote.blocks);
-      const taskList = result.tasks
-        .map((t, idx) => `${idx + 1}. **[${t.priority}]** ${t.task}`)
-        .join('\n');
-      const responseContent = `### ✅ Actionable Tasks Extracted from "${activeNote.title}"\n\n${taskList}\n\n*Identified from checklists, documentation blocks, and architecture requirements.*`;
+      const result = await aiApi.extractTasks(activeNote.title, activeNote.blocks);
+      const responseContent = `### Actionable Tasks from "${activeNote.title}"\n\n${result.tasks}`;
 
       const aiMsg: AiMessage = {
         id: `ai-${Date.now()}`,
@@ -97,8 +96,8 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
         actionType: 'TASKS',
       };
       setMessages((prev) => [...prev, aiMsg]);
-    } catch (err) {
-      console.error('Error extracting tasks:', err);
+    } catch {
+      setRequestError('The AI service could not extract tasks from this note. Please try again later.');
     } finally {
       setIsLoading(false);
       setActiveAction(null);
@@ -112,6 +111,7 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
 
     const question = inputQuestion.trim();
     setInputQuestion('');
+    setRequestError(null);
 
     // Add user question
     const userMsg: AiMessage = {
@@ -136,8 +136,8 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
         timestamp: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, aiMsg]);
-    } catch (err) {
-      console.error('Error asking AI question:', err);
+    } catch {
+      setRequestError('The AI service could not answer. Please try again later.');
     } finally {
       setIsLoading(false);
     }
@@ -150,6 +150,7 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
   };
 
   const clearChat = () => {
+    setRequestError(null);
     setMessages([
       {
         id: `ai-${Date.now()}`,
@@ -249,6 +250,11 @@ export const AiSidebar: React.FC<AiSidebarProps> = ({
 
       {/* Private Chat Message Stream */}
       <div className="flex-1 overflow-y-auto p-3 space-y-3 select-text">
+        {requestError && (
+          <div role="alert" className="rounded border border-discordRed/40 bg-discordRed/10 px-3 py-2 text-xs text-red-300">
+            {requestError}
+          </div>
+        )}
         {messages.map((msg) => (
           <div
             key={msg.id}

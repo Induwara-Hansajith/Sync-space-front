@@ -1,9 +1,8 @@
-import React, { useState, useRef } from 'react';
-import { User, Role, UserStatus } from '../../types';
+import React, { useState, useRef, useEffect } from 'react';
+import { User, UserStatus } from '../../types';
 import {
   X,
   Check,
-  Shield,
   User as UserIcon,
   Palette,
   Activity,
@@ -18,7 +17,7 @@ interface ProfileModalProps {
   user: User;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (updatedUser: User) => void;
+  onSave: (updatedUser: User) => Promise<void>;
 }
 
 const AVATAR_COLORS = [
@@ -53,15 +52,27 @@ const BANNER_PRESETS = [
 
 export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClose, onSave }) => {
   const [displayName, setDisplayName] = useState(user.displayName);
-  const [role, setRole] = useState<Role>(user.role);
   const [status, setStatus] = useState<UserStatus>(user.status);
   const [avatarColor, setAvatarColor] = useState(user.avatarColor);
   const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl || '');
   const [bannerUrl, setBannerUrl] = useState(user.bannerUrl || '');
   const [bio, setBio] = useState(user.bio || '');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   const bannerFileInputRef = useRef<HTMLInputElement>(null);
   const avatarFileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setDisplayName(user.displayName);
+    setStatus(user.status);
+    setAvatarColor(user.avatarColor);
+    setAvatarUrl(user.avatarUrl || '');
+    setBannerUrl(user.bannerUrl || '');
+    setBio(user.bio || '');
+    setSaveError('');
+  }, [isOpen, user]);
 
   if (!isOpen) return null;
 
@@ -91,19 +102,26 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
     }
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    onSave({
-      ...user,
-      displayName,
-      role,
-      status,
-      avatarColor,
-      avatarUrl,
-      bannerUrl,
-      bio,
-    });
-    onClose();
+    setSaving(true);
+    setSaveError('');
+    try {
+      await onSave({
+        ...user,
+        displayName,
+        status,
+        avatarColor,
+        avatarUrl,
+        bannerUrl,
+        bio,
+      });
+      onClose();
+    } catch {
+      setSaveError('Profile changes could not be saved. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const getStatusDot = (st: UserStatus) => {
@@ -218,7 +236,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
           </div>
           <div className="text-right">
             <span className="text-xs uppercase tracking-wider font-semibold px-2 py-0.5 rounded bg-discordDark text-discordBlurple border border-discordBlurple/30">
-              {role}
+              {user.role}
             </span>
           </div>
         </div>
@@ -241,18 +259,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-discordMuted mb-1 flex items-center gap-1.5">
-                <Shield className="w-3.5 h-3.5" /> Team Role
+                Account Role
               </label>
-              <select
-                value={role}
-                onChange={(e) => setRole(e.target.value as Role)}
-                className="w-full bg-discordDark border border-discordHover focus:border-discordBlurple rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
-              >
-                <option value="ADMIN">ADMIN</option>
-                <option value="EDITOR">EDITOR</option>
-                <option value="COMMENTER">COMMENTER</option>
-                <option value="VIEWER">VIEWER</option>
-              </select>
+              <div className="w-full bg-discordDark border border-discordHover rounded px-3 py-2 text-sm text-discordMuted">
+                {user.role} (managed by an administrator)
+              </div>
             </div>
 
             <div>
@@ -417,6 +428,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
           </div>
 
           {/* Action buttons */}
+          {saveError && (
+            <p role="alert" className="text-sm text-red-300">{saveError}</p>
+          )}
           <div className="pt-2 flex items-center justify-end gap-3 border-t border-discordHover">
             <button
               type="button"
@@ -427,9 +441,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-sm font-medium rounded bg-discordBlurple hover:bg-discordBlurple/90 text-white transition flex items-center gap-1.5 shadow"
+              disabled={saving}
+              className="px-5 py-2 text-sm font-medium rounded bg-discordBlurple hover:bg-discordBlurple/90 disabled:opacity-60 text-white transition flex items-center gap-1.5 shadow"
             >
-              <Check className="w-4 h-4" /> Save Changes
+              <Check className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
         </form>

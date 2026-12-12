@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { User, Note, Role } from './types';
-import { notesApi, onBackendStatusChange } from './services/api';
+import { authApi, notesApi, onBackendStatusChange } from './services/api';
 import { AuthScreen } from './components/auth/AuthScreen';
 import { ProfileModal } from './components/profile/ProfileModal';
 import { AiSidebar } from './components/ai/AiSidebar';
@@ -9,16 +9,8 @@ import { TeamChatPanel } from './components/chat/TeamChatPanel';
 import { Server } from 'lucide-react';
 
 export const App: React.FC = () => {
-  // Current authenticated user (persisted in session)
-  const [currentUser, setCurrentUser] = useState<User | null>(() => {
-    try {
-      const stored = localStorage.getItem('syncspace_user_v3');
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
-
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [notes, setNotes] = useState<Note[]>([]);
   const [activeNote, setActiveNote] = useState<Note | null>(null);
   const [simulatedRole, setSimulatedRole] = useState<Role | null>(null);
@@ -26,6 +18,25 @@ export const App: React.FC = () => {
   const [isBackendLive, setIsBackendLive] = useState<boolean | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const isMockMode = import.meta.env.VITE_ENABLE_MOCK_MODE === 'true';
+  const noteSaveQueues = useRef(new Map<string, Promise<void>>());
+  const noteUpdateVersions = useRef(new Map<string, number>());
+
+  useEffect(() => {
+    let active = true;
+    authApi.me()
+      .then((user) => {
+        if (active) setCurrentUser(user);
+      })
+      .catch(() => {
+        if (active) setCurrentUser(null);
+      })
+      .finally(() => {
+        if (active) setIsAuthLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Monitor backend live status
   useEffect(() => {
@@ -49,32 +60,31 @@ export const App: React.FC = () => {
     }
   }, [currentUser]);
 
-  // Persist user in localStorage
   const handleLogin = (user: User) => {
     setCurrentUser(user);
-    try {
-      localStorage.setItem('syncspace_user_v3', JSON.stringify(user));
-    } catch (e) {
-      console.warn(e);
-    }
     showToast(`Logged in as ${user.displayName} (${user.role})`);
   };
 
-  const handleLogout = () => {
-    setCurrentUser(null);
-    setSimulatedRole(null);
-    localStorage.removeItem('syncspace_user_v3');
-    showToast('Logged out of Sync-Space');
+  const handleLogout = async () => {
+    try {
+      await authApi.logout();
+      setCurrentUser(null);
+      setSimulatedRole(null);
+      showToast('Logged out of Sync-Space');
+    } catch {
+      showToast('Could not confirm sign-out. Please try again.');
+    }
   };
 
-  const handleUpdateProfile = (updatedUser: User) => {
-    setCurrentUser(updatedUser);
+  const handleUpdateProfile = async (updatedUser: User) => {
     try {
-      localStorage.setItem('syncspace_user_v3', JSON.stringify(updatedUser));
-    } catch (e) {
-      console.warn(e);
+      const savedUser = await authApi.updateProfile(updatedUser);
+      setCurrentUser(savedUser);
+      showToast('Profile and status saved successfully');
+    } catch {
+      showToast('Profile changes were not saved. Check the API Gateway connection.');
+      throw new Error('Profile update failed');
     }
-    showToast('Profile and status updated successfully');
   };
 
   const showToast = (msg: string) => {
@@ -120,14 +130,30 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleUpdateNote = async (updated: Note) => {
+  const handleUpdateNote = (updated: Note) => {
     setNotes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
     setActiveNote(updated);
-    try {
-      await notesApi.updateNote(updated.id, updated);
-    } catch {
-      showToast('Note changes were not saved. Check the API Gateway connection.');
-    }
+
+    const version = (noteUpdateVersions.current.get(updated.id) || 0) + 1;
+    noteUpdateVersions.current.set(updated.id, version);
+    const previousSave = noteSaveQueues.current.get(updated.id) || Promise.resolve();
+    const nextSave = previousSave.then(async () => {
+      try {
+        const saved = await notesApi.updateNote(updated.id, updated);
+        if (noteUpdateVersions.current.get(updated.id) === version) {
+          setNotes((prev) => prev.map((note) => note.id === saved.id ? saved : note));
+          setActiveNote((current) => current?.id === saved.id ? saved : current);
+        }
+      } catch {
+        showToast('Note changes were not saved. Check the API Gateway connection.');
+      }
+    });
+    noteSaveQueues.current.set(updated.id, nextSave);
+    void nextSave.finally(() => {
+      if (noteSaveQueues.current.get(updated.id) === nextSave) {
+        noteSaveQueues.current.delete(updated.id);
+      }
+    });
   };
 
   const handleDeleteNote = async (noteId: string) => {
@@ -145,7 +171,14 @@ export const App: React.FC = () => {
     showToast('Note deleted');
   };
 
-  // If user is not logged in, render Auth Screen
+  if (isAuthLoading) {
+    return (
+      <div className="min-h-screen bg-black flex items-center justify-center text-sm text-discordMuted">
+        Connecting to Sync-Space...
+      </div>
+    );
+  }
+
   if (!currentUser) {
     return <AuthScreen onLogin={handleLogin} />;
   }

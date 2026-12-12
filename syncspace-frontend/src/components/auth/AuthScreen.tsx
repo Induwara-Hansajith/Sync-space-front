@@ -1,77 +1,102 @@
 import React, { useState } from 'react';
-import { User, Role } from '../../types';
-import { Shield, UserCheck, ArrowRight, Lock, Mail, User as UserIcon } from 'lucide-react';
+import axios from 'axios';
+import { User } from '../../types';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail, User as UserIcon } from 'lucide-react';
+import { authApi } from '../../services/api';
 
 interface AuthScreenProps {
   onLogin: (user: User) => void;
 }
 
+type AuthStep = 'credentials' | 'registration-code' | 'login-code';
+
+const errorMessage = (error: unknown) => {
+  if (axios.isAxiosError<{ message?: string }>(error)) {
+    return error.response?.data?.message || 'The request could not be completed. Please try again.';
+  }
+  return 'The request could not be completed. Please try again.';
+};
+
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
   const [isRegister, setIsRegister] = useState(false);
+  const [step, setStep] = useState<AuthStep>('credentials');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [role, setRole] = useState<Role>('ADMIN');
+  const [code, setCode] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
-  // Quick Demo Accounts for fast 1-click testing
-  const demoUsers: User[] = [
-    {
-      id: 'demo-admin',
-      email: 'malithu@syncspace.dev',
-      displayName: 'Malithu',
-      role: 'ADMIN',
-      status: 'ONLINE',
-      avatarColor: '#5865F2',
-      bio: 'Lead System Architect & Core Admin',
-    },
-    {
-      id: 'demo-editor',
-      email: 'pulitha@syncspace.dev',
-      displayName: 'Pulitha',
-      role: 'EDITOR',
-      status: 'ONLINE',
-      avatarColor: '#57F287',
-      bio: 'Senior Fullstack Engineer & Technical Writer',
-    },
-    {
-      id: 'demo-commenter',
-      email: 'hansajith@syncspace.dev',
-      displayName: 'Hansajith',
-      role: 'COMMENTER',
-      status: 'IDLE',
-      avatarColor: '#FEE75C',
-      bio: 'Product Manager & QA Reviewer',
-    },
-    {
-      id: 'demo-viewer',
-      email: 'savinu@syncspace.dev',
-      displayName: 'Savinu',
-      role: 'VIEWER',
-      status: 'DND',
-      avatarColor: '#949ba4',
-      bio: 'Guest Observer / Client Stakeholder',
-    },
-  ];
+  const handleCredentialsSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    setLoading(true);
+    try {
+      if (isRegister) {
+        const result = await authApi.register(email, password, displayName);
+        setNotice(result.message);
+        setStep('registration-code');
+      } else {
+        const result = await authApi.login(email, password);
+        setNotice(result.message);
+        setStep('login-code');
+      }
+    } catch (requestError) {
+      setError(errorMessage(requestError));
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email) return;
+  const handleCodeSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      if (step === 'registration-code') {
+        const result = await authApi.verifyRegistration(email, code);
+        setNotice(result.message);
+        setStep('credentials');
+        setIsRegister(false);
+        setPassword('');
+        setCode('');
+      } else {
+        onLogin(await authApi.verifyLogin(email, code));
+      }
+    } catch (requestError) {
+      setError(errorMessage(requestError));
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    const user: User = {
-      id: `user-${Date.now()}`,
-      email,
-      displayName: displayName || email.split('@')[0],
-      role,
-      status: 'ONLINE',
-      avatarColor: '#5865F2',
-      bio: isRegister ? 'New Sync-Space member' : 'Sync-Space collaborator',
-    };
-    onLogin(user);
+  const handleResendCode = async () => {
+    setError('');
+    setLoading(true);
+    try {
+      const result = step === 'registration-code'
+        ? await authApi.register(email, password, displayName)
+        : await authApi.login(email, password);
+      setNotice(result.message);
+    } catch (requestError) {
+      setError(errorMessage(requestError));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const returnToCredentials = () => {
+    setStep('credentials');
+    setCode('');
+    setError('');
+    setNotice('');
   };
 
   return (
     <div className="min-h-screen w-full bg-black flex items-center justify-center p-4 selection:bg-discordBlurple selection:text-white relative overflow-hidden">
-      {/* Pure Black Backside Atmosphere */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-discordBlurple/10 rounded-full blur-[160px]" />
         <div className="absolute -top-32 -left-32 w-80 h-80 bg-purple-900/15 rounded-full blur-3xl" />
@@ -79,162 +104,175 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
       </div>
 
       <div className="relative w-full max-w-md bg-[#0f1012] rounded-xl shadow-2xl border border-[#202226] p-8 text-discordText">
-        {/* Sync-Space Header Logo & Title */}
         <div className="text-center mb-6">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl overflow-hidden mb-3 shadow-2xl shadow-black border border-white/10 bg-black p-0.5">
             <img src="/logo.jpg" alt="Sync-Space Logo" className="w-full h-full object-cover rounded-[14px]" />
           </div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Welcome to Sync-Space</h1>
+          <p className="text-sm text-discordMuted mt-1">
+            {step === 'credentials'
+              ? 'Your account and workspace are secured on the SyncSpace server.'
+              : `Enter the six-digit code sent to ${email}.`}
+          </p>
         </div>
 
-        {/* Quick Demo Login Cards */}
-        <div className="mb-6 p-3.5 bg-discordDark/70 rounded-md border border-discordHover">
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-xs font-bold uppercase tracking-wider text-discordMuted flex items-center gap-1.5">
-              <UserCheck className="w-3.5 h-3.5 text-discordBlurple" /> Quick Demo Login (Instant Test)
-            </span>
-            <span className="text-[10px] bg-discordBlurple/20 text-discordBlurple px-1.5 py-0.5 rounded font-mono">
-              1-Click
-            </span>
+        {error && (
+          <div role="alert" className="mb-4 rounded border border-discordRed/40 bg-discordRed/10 px-3 py-2 text-sm text-red-300">
+            {error}
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            {demoUsers.map((demo) => (
+        )}
+        {notice && !error && (
+          <div role="status" className="mb-4 rounded border border-discordBlurple/40 bg-discordBlurple/10 px-3 py-2 text-sm text-blue-200">
+            {notice}
+          </div>
+        )}
+
+        {step === 'credentials' ? (
+          <>
+            <div className="flex rounded-md bg-discordDark p-1 mb-5 border border-discordHover/50">
               <button
-                key={demo.id}
                 type="button"
-                onClick={() => onLogin(demo)}
-                className="flex items-center gap-2 p-2 rounded bg-discordMid hover:bg-discordHover border border-discordHover/60 hover:border-discordBlurple/50 transition-all text-left group"
+                onClick={() => { setIsRegister(false); setError(''); setNotice(''); }}
+                className={`flex-1 py-1.5 text-xs font-medium rounded transition-all ${!isRegister ? 'bg-discordMid text-white shadow-sm' : 'text-discordMuted hover:text-discordText'}`}
               >
-                <div
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 shadow"
-                  style={{ backgroundColor: demo.avatarColor }}
-                >
-                  {demo.displayName[0]}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-medium text-white truncate group-hover:text-discordBlurple transition-colors">
-                    {demo.displayName.split(' ')[0]}
-                  </div>
-                  <div className="text-[10px] text-discordMuted truncate">
-                    {demo.role}
-                  </div>
-                </div>
+                Sign In
               </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Login / Register Toggle Tabs */}
-        <div className="flex rounded-md bg-discordDark p-1 mb-5 border border-discordHover/50">
-          <button
-            type="button"
-            onClick={() => setIsRegister(false)}
-            className={`flex-1 py-1.5 text-xs font-medium rounded transition-all ${
-              !isRegister
-                ? 'bg-discordMid text-white shadow-sm'
-                : 'text-discordMuted hover:text-discordText'
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsRegister(true)}
-            className={`flex-1 py-1.5 text-xs font-medium rounded transition-all ${
-              isRegister
-                ? 'bg-discordMid text-white shadow-sm'
-                : 'text-discordMuted hover:text-discordText'
-            }`}
-          >
-            Create Account
-          </button>
-        </div>
-
-        {/* Authentication Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-discordMuted mb-1.5">
-              Email Address <span className="text-discordRed">*</span>
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-discordMuted absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@syncspace.dev"
-                className="w-full bg-discordDark border border-discordHover focus:border-discordBlurple focus:ring-1 focus:ring-discordBlurple rounded px-9 py-2 text-sm text-white placeholder-discordMuted/60 outline-none transition"
-              />
+              <button
+                type="button"
+                onClick={() => { setIsRegister(true); setError(''); setNotice(''); }}
+                className={`flex-1 py-1.5 text-xs font-medium rounded transition-all ${isRegister ? 'bg-discordMid text-white shadow-sm' : 'text-discordMuted hover:text-discordText'}`}
+              >
+                Create Account
+              </button>
             </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-discordMuted mb-1.5">
-              Password <span className="text-discordRed">*</span>
-            </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-discordMuted absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••"
-                className="w-full bg-discordDark border border-discordHover focus:border-discordBlurple focus:ring-1 focus:ring-discordBlurple rounded px-9 py-2 text-sm text-white placeholder-discordMuted/60 outline-none transition"
-              />
-            </div>
-          </div>
+            <form onSubmit={handleCredentialsSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-discordMuted mb-1.5">
+                  Email Address <span className="text-discordRed">*</span>
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-discordMuted absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    required
+                    maxLength={320}
+                    autoComplete="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="name@example.com"
+                    className="w-full bg-discordDark border border-discordHover focus:border-discordBlurple focus:ring-1 focus:ring-discordBlurple rounded px-9 py-2 text-sm text-white placeholder-discordMuted/60 outline-none transition"
+                  />
+                </div>
+              </div>
 
-          {isRegister && (
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-discordMuted mb-1.5">
+                  Password <span className="text-discordRed">*</span>
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-discordMuted absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={isRegister ? 12 : undefined}
+                    maxLength={128}
+                    autoComplete={isRegister ? 'new-password' : 'current-password'}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder={isRegister ? 'At least 12 characters' : 'Your password'}
+                    className="w-full bg-discordDark border border-discordHover focus:border-discordBlurple focus:ring-1 focus:ring-discordBlurple rounded pl-9 pr-10 py-2 text-sm text-white placeholder-discordMuted/60 outline-none transition"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-discordMuted hover:text-white"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                {isRegister && <p className="text-[11px] text-discordMuted mt-1">Use at least 12 characters.</p>}
+              </div>
+
+              {isRegister && (
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-discordMuted mb-1.5">
+                    Display Name <span className="text-discordRed">*</span>
+                  </label>
+                  <div className="relative">
+                    <UserIcon className="w-4 h-4 text-discordMuted absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      required
+                      maxLength={80}
+                      autoComplete="name"
+                      value={displayName}
+                      onChange={(event) => setDisplayName(event.target.value)}
+                      placeholder="How should we call you?"
+                      className="w-full bg-discordDark border border-discordHover focus:border-discordBlurple focus:ring-1 focus:ring-discordBlurple rounded px-9 py-2 text-sm text-white placeholder-discordMuted/60 outline-none transition"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full mt-2 bg-discordBlurple hover:bg-discordBlurple/90 disabled:opacity-60 text-white font-medium py-2.5 px-4 rounded transition flex items-center justify-center gap-2 shadow-md shadow-discordBlurple/25"
+              >
+                <span>{loading ? 'Please wait...' : isRegister ? 'Send Verification Code' : 'Continue to Email Verification'}</span>
+                {!loading && <ArrowRight className="w-4 h-4" />}
+              </button>
+            </form>
+          </>
+        ) : (
+          <form onSubmit={handleCodeSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-discordMuted mb-1.5">
-                Display Name
+                Email Verification Code
               </label>
-              <div className="relative">
-                <UserIcon className="w-4 h-4 text-discordMuted absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="e.g. Malithu"
-                  className="w-full bg-discordDark border border-discordHover focus:border-discordBlurple focus:ring-1 focus:ring-discordBlurple rounded px-9 py-2 text-sm text-white placeholder-discordMuted/60 outline-none transition"
-                />
-              </div>
+              <input
+                type="text"
+                required
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                value={code}
+                onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="000000"
+                className="w-full bg-discordDark border border-discordHover focus:border-discordBlurple focus:ring-1 focus:ring-discordBlurple rounded px-3 py-3 text-center text-xl tracking-[0.5em] font-mono text-white placeholder-discordMuted/60 outline-none transition"
+              />
             </div>
-          )}
-
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-discordMuted mb-1.5 flex items-center justify-between">
-              <span>Team Role</span>
-              <span className="text-[11px] text-discordBlurple font-normal flex items-center gap-1 lowercase">
-                <Shield className="w-3 h-3" /> Note-level RBAC
-              </span>
-            </label>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as Role)}
-              className="w-full bg-discordDark border border-discordHover focus:border-discordBlurple focus:ring-1 focus:ring-discordBlurple rounded px-3 py-2 text-sm text-white outline-none cursor-pointer"
+            <button
+              type="submit"
+              disabled={loading || code.length !== 6}
+              className="w-full bg-discordBlurple hover:bg-discordBlurple/90 disabled:opacity-60 text-white font-medium py-2.5 px-4 rounded transition flex items-center justify-center gap-2 shadow-md shadow-discordBlurple/25"
             >
-              <option value="ADMIN">ADMIN — Full edit, manage roles, comments</option>
-              <option value="EDITOR">EDITOR — Full block editing & media insertion</option>
-              <option value="COMMENTER">COMMENTER — Read-only blocks + comments</option>
-              <option value="VIEWER">VIEWER — Strictly read-only viewer</option>
-            </select>
-          </div>
-
-          <button
-            type="submit"
-            className="w-full mt-2 bg-discordBlurple hover:bg-discordBlurple/90 text-white font-medium py-2.5 px-4 rounded transition flex items-center justify-center gap-2 shadow-md shadow-discordBlurple/25"
-          >
-            <span>{isRegister ? 'Register & Enter Workspace' : 'Log In'}</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </form>
-
-        <div className="mt-5 text-center text-xs text-discordMuted">
-          Backend endpoints: <code className="text-discordBlurple">/api/notes</code> &bull; <code className="text-discordBlurple">/ws</code>
-        </div>
+              <span>{loading ? 'Verifying...' : step === 'registration-code' ? 'Verify Email' : 'Verify & Sign In'}</span>
+              {!loading && <ArrowRight className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={handleResendCode}
+              disabled={loading}
+              className="w-full py-1 text-sm text-discordBlurple hover:text-white disabled:opacity-60"
+            >
+              Resend code
+            </button>
+            <button
+              type="button"
+              onClick={returnToCredentials}
+              className="w-full py-2 text-sm text-discordMuted hover:text-white flex items-center justify-center gap-2"
+            >
+              <ArrowLeft className="w-4 h-4" /> Change email or return
+            </button>
+            <p className="text-center text-[11px] text-discordMuted">
+              The code expires in 10 minutes. A new code can be requested once every 60 seconds.
+            </p>
+          </form>
+        )}
       </div>
     </div>
   );
