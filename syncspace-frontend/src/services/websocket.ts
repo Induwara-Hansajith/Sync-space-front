@@ -2,7 +2,7 @@ import { Client, IMessage } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { ChatMessage } from '../types';
 
-const WS_URL = import.meta.env.VITE_WS_URL || 'http://localhost:8080/ws-chat';
+const WS_URL = import.meta.env.VITE_WS_URL || `${window.location.origin}/ws`;
 
 export type MessageCallback = (message: ChatMessage) => void;
 export type ConnectionStatus = 'CONNECTING' | 'CONNECTED' | 'DISCONNECTED' | 'ERROR';
@@ -13,8 +13,6 @@ class WebSocketService {
   private statusListeners: Set<(status: ConnectionStatus) => void> = new Set();
   private status: ConnectionStatus = 'DISCONNECTED';
   private currentRoom: string = 'general-chat';
-  private isFallbackMode: boolean = false;
-
   constructor() {
     this.initClient();
   }
@@ -55,36 +53,28 @@ class WebSocketService {
       });
 
       this.client.onConnect = () => {
-        this.isFallbackMode = false;
         this.setStatus('CONNECTED');
         this.subscribeToRoom(this.currentRoom);
       };
 
       this.client.onStompError = (frame) => {
         console.warn('[STOMP Error]', frame.headers['message']);
-        this.enableFallbackMode();
+        this.setStatus('ERROR');
       };
 
       this.client.onWebSocketClose = () => {
-        if (!this.isFallbackMode) {
-          this.enableFallbackMode();
-        }
+        this.setStatus('DISCONNECTED');
       };
 
       this.client.onWebSocketError = () => {
-        this.enableFallbackMode();
+        this.setStatus('ERROR');
       };
 
       this.client.activate();
     } catch (err) {
-      console.warn('Failed to initialize STOMP client, using fallback mode:', err);
-      this.enableFallbackMode();
+      console.error('Failed to initialize STOMP client:', err);
+      this.setStatus('ERROR');
     }
-  }
-
-  private enableFallbackMode() {
-    this.isFallbackMode = true;
-    this.setStatus('DISCONNECTED');
   }
 
   public subscribe(room: string, callback: MessageCallback): () => void {
@@ -127,28 +117,23 @@ class WebSocketService {
     }
   }
 
-  public sendMessage(room: string, message: Omit<ChatMessage, 'id' | 'timestamp'>): void {
+  public sendMessage(room: string, message: Omit<ChatMessage, 'id' | 'timestamp'>): boolean {
+    if (!this.client?.connected) return false;
+
     const fullMessage: ChatMessage = {
       ...message,
       id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       timestamp: new Date().toISOString(),
     };
 
-    // If connected via real STOMP broker, publish to /app/chat/{room}
-    if (this.client && this.client.connected) {
-      this.client.publish({
-        destination: `/app/chat/${room}`,
-        body: JSON.stringify(fullMessage),
-      });
-      // Also notify local listeners optimistically
-      this.dispatchMessage(room, fullMessage);
-    } else {
-      // Local fallback mode: dispatch to local listeners
-      this.dispatchMessage(room, fullMessage);
-    }
+    this.client.publish({
+      destination: `/app/chat/${room}`,
+      body: JSON.stringify(fullMessage),
+    });
 
     // Detect @ai bot mentions: trigger public bot response in the room
     this.handleAiBotMention(room, fullMessage);
+    return true;
   }
 
   private handleAiBotMention(room: string, userMessage: ChatMessage) {
@@ -166,7 +151,7 @@ class WebSocketService {
         } else if (qLower.includes('summarize') || qLower.includes('note')) {
           botReply = 'You can run a full private summary of the active note using the "Summarize Active Note" button on the left AI panel.';
         } else if (qLower.includes('deploy') || qLower.includes('docker')) {
-          botReply = 'Docker Compose is configured for multi-stage build on port 3000 with Nginx serving static assets and proxying /api and /ws-chat.';
+          botReply = 'Docker Compose is configured for multi-stage build on port 3000 with Nginx serving static assets and proxying /api and /ws.';
         } else if (!question) {
           botReply = 'Yes? I am here! Ask me anything about your notes, architecture, or project tasks.';
         } else {

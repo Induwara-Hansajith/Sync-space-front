@@ -233,7 +233,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
         </form>
 
         <div className="mt-5 text-center text-xs text-discordMuted">
-          Connected to Gateway: <code className="text-discordBlurple">/api/notes</code> &bull; <code className="text-discordBlurple">/ws-chat</code>
+          Backend endpoints: <code className="text-discordBlurple">/api/notes</code> &bull; <code className="text-discordBlurple">/ws</code>
         </div>
       </div>
     </div>

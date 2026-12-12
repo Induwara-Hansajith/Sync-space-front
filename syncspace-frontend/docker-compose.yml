@@ -9,6 +9,7 @@ services:
     ports:
       - "3000:80"
     environment:
-      - VITE_API_GATEWAY_URL=http://localhost:8080
-      - VITE_WS_URL=http://localhost:8080/ws-chat
+      API_GATEWAY_URL: ${API_GATEWAY_URL:-http://host.docker.internal:8080}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     restart: unless-stopped

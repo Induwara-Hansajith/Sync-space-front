@@ -23,8 +23,9 @@ export const App: React.FC = () => {
   const [activeNote, setActiveNote] = useState<Note | null>(null);
   const [simulatedRole, setSimulatedRole] = useState<Role | null>(null);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [isBackendLive, setIsBackendLive] = useState(false);
+  const [isBackendLive, setIsBackendLive] = useState<boolean | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const isMockMode = import.meta.env.VITE_ENABLE_MOCK_MODE === 'true';
 
   // Monitor backend live status
   useEffect(() => {
@@ -42,6 +43,8 @@ export const App: React.FC = () => {
         if (loadedNotes.length > 0) {
           setActiveNote(loadedNotes[0]);
         }
+      }).catch(() => {
+        showToast('Unable to load notes. Check the API Gateway connection.');
       });
     }
   }, [currentUser]);
@@ -81,46 +84,59 @@ export const App: React.FC = () => {
 
   const handleCreateNote = async () => {
     if (!currentUser) return;
-    const newNote = await notesApi.createNote({
-      title: 'New Architecture Note',
-      category: 'General',
-      createdBy: currentUser.displayName,
-      collaborators: [
-        {
-          userId: currentUser.id,
-          userEmail: currentUser.email,
-          displayName: currentUser.displayName,
-          role: 'ADMIN',
-        },
-      ],
-      blocks: [
-        {
-          id: `b-h-${Date.now()}`,
-          type: 'HEADING',
-          content: 'New Collaboration Workspace',
-          metadata: { level: 1 },
-        },
-        {
-          id: `b-p-${Date.now()}`,
-          type: 'PARAGRAPH',
-          content: 'Add blocks, code snippets, inline images, or documents to collaborate in real-time.',
-        },
-      ],
-    });
+    try {
+      const newNote = await notesApi.createNote({
+        title: 'New Architecture Note',
+        category: 'General',
+        createdBy: currentUser.displayName,
+        collaborators: [
+          {
+            userId: currentUser.id,
+            userEmail: currentUser.email,
+            displayName: currentUser.displayName,
+            role: 'ADMIN',
+          },
+        ],
+        blocks: [
+          {
+            id: `b-h-${Date.now()}`,
+            type: 'HEADING',
+            content: 'New Collaboration Workspace',
+            metadata: { level: 1 },
+          },
+          {
+            id: `b-p-${Date.now()}`,
+            type: 'PARAGRAPH',
+            content: 'Add blocks, code snippets, inline images, or documents to collaborate in real-time.',
+          },
+        ],
+      });
 
-    setNotes((prev) => [newNote, ...prev]);
-    setActiveNote(newNote);
-    showToast('New collaborative note created');
+      setNotes((prev) => [newNote, ...prev]);
+      setActiveNote(newNote);
+      showToast('New collaborative note created');
+    } catch {
+      showToast('Note was not created. Check the API Gateway connection.');
+    }
   };
 
   const handleUpdateNote = async (updated: Note) => {
     setNotes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
     setActiveNote(updated);
-    await notesApi.updateNote(updated.id, updated);
+    try {
+      await notesApi.updateNote(updated.id, updated);
+    } catch {
+      showToast('Note changes were not saved. Check the API Gateway connection.');
+    }
   };
 
   const handleDeleteNote = async (noteId: string) => {
-    await notesApi.deleteNote(noteId);
+    try {
+      await notesApi.deleteNote(noteId);
+    } catch {
+      showToast('Note was not deleted. Check the API Gateway connection.');
+      return;
+    }
     setNotes((prev) => {
       const filtered = prev.filter((n) => n.id !== noteId);
       setActiveNote(filtered[0] || null);
@@ -164,14 +180,18 @@ export const App: React.FC = () => {
           <div
             className="flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded bg-discordMid border border-discordHover"
             title={
-              isBackendLive
-                ? 'Connected to Spring Cloud API Gateway (http://localhost:8080)'
-                : 'Spring Cloud Gateway is offline. Running in zero-failure Local Mock Mode.'
+              isBackendLive === true
+                ? 'Connected to the API Gateway'
+                : isBackendLive === false
+                  ? isMockMode
+                    ? 'The API Gateway is unavailable. Local mock data is enabled.'
+                    : 'The API Gateway is unavailable. Requests are not being saved.'
+                  : 'Waiting for an API Gateway response.'
             }
           >
-            <Server className={`w-3 h-3 ${isBackendLive ? 'text-discordGreen' : 'text-discordBlurple'}`} />
+            <Server className={`w-3 h-3 ${isBackendLive === true ? 'text-discordGreen' : isBackendLive === false ? 'text-discordRed' : 'text-discordMuted'}`} />
             <span className="font-mono">
-              Gateway: {isBackendLive ? 'Live :8080' : 'Offline (Mock Mode)'}
+              Gateway: {isBackendLive === true ? 'Connected' : isBackendLive === false ? isMockMode ? 'Mock Mode' : 'Unavailable' : 'Checking'}
             </span>
           </div>
         </div>

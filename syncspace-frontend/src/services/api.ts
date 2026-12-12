@@ -1,7 +1,8 @@
 import axios from 'axios';
 import { Note, ContentBlock, Comment, NoteCollaborator, ChatMessage } from '../types';
 
-const GATEWAY_URL = import.meta.env.VITE_API_GATEWAY_URL || 'http://localhost:8080';
+const GATEWAY_URL = import.meta.env.VITE_API_GATEWAY_URL || '';
+const MOCK_MODE = import.meta.env.VITE_ENABLE_MOCK_MODE === 'true';
 
 export const apiClient = axios.create({
   baseURL: GATEWAY_URL,
@@ -12,9 +13,9 @@ export const apiClient = axios.create({
 });
 
 // Event bus for backend connection status changes
-type ConnectionStatusListener = (isLive: boolean) => void;
+type ConnectionStatusListener = (isLive: boolean | null) => void;
 const connectionListeners: ConnectionStatusListener[] = [];
-let isBackendLive = false;
+let isBackendLive: boolean | null = null;
 
 export const onBackendStatusChange = (listener: ConnectionStatusListener) => {
   connectionListeners.push(listener);
@@ -30,6 +31,21 @@ const setBackendStatus = (live: boolean) => {
     isBackendLive = live;
     connectionListeners.forEach((fn) => fn(live));
   }
+};
+
+const isNote = (value: unknown): value is Note => {
+  if (!value || typeof value !== 'object') return false;
+
+  const note = value as Record<string, unknown>;
+  return typeof note.id === 'string'
+    && typeof note.title === 'string'
+    && typeof note.category === 'string'
+    && typeof note.createdBy === 'string'
+    && typeof note.createdAt === 'string'
+    && typeof note.updatedAt === 'string'
+    && Array.isArray(note.blocks)
+    && Array.isArray(note.comments)
+    && Array.isArray(note.collaborators);
 };
 
 // ==========================================
@@ -294,11 +310,15 @@ const saveStoredChat = (room: string, messages: ChatMessage[]) => {
 export const notesApi = {
   async getNotes(): Promise<Note[]> {
     try {
-      const res = await apiClient.get<Note[]>('/api/notes');
+      const res = await apiClient.get<unknown>('/api/notes');
+      if (!Array.isArray(res.data) || !res.data.every(isNote)) {
+        throw new Error('API returned notes in an unsupported format');
+      }
       setBackendStatus(true);
       return res.data;
     } catch (err) {
       setBackendStatus(false);
+      if (!MOCK_MODE) throw err;
       return getStoredNotes();
     }
   },
@@ -308,8 +328,9 @@ export const notesApi = {
       const res = await apiClient.get<Note>(`/api/notes/${id}`);
       setBackendStatus(true);
       return res.data;
-    } catch {
+    } catch (err) {
       setBackendStatus(false);
+      if (!MOCK_MODE) throw err;
       const notes = getStoredNotes();
       const found = notes.find((n) => n.id === id);
       if (!found) throw new Error(`Note ${id} not found`);
@@ -340,8 +361,9 @@ export const notesApi = {
       const res = await apiClient.post<Note>('/api/notes', newNote);
       setBackendStatus(true);
       return res.data;
-    } catch {
+    } catch (err) {
       setBackendStatus(false);
+      if (!MOCK_MODE) throw err;
       const notes = getStoredNotes();
       const updated = [newNote, ...notes];
       saveStoredNotes(updated);
@@ -354,8 +376,9 @@ export const notesApi = {
       const res = await apiClient.put<Note>(`/api/notes/${id}`, noteData);
       setBackendStatus(true);
       return res.data;
-    } catch {
+    } catch (err) {
       setBackendStatus(false);
+      if (!MOCK_MODE) throw err;
       const notes = getStoredNotes();
       const idx = notes.findIndex((n) => n.id === id);
       if (idx === -1) throw new Error(`Note ${id} not found`);
@@ -376,8 +399,9 @@ export const notesApi = {
       await apiClient.delete(`/api/notes/${id}`);
       setBackendStatus(true);
       return { success: true };
-    } catch {
+    } catch (err) {
       setBackendStatus(false);
+      if (!MOCK_MODE) throw err;
       const notes = getStoredNotes();
       const filtered = notes.filter((n) => n.id !== id);
       saveStoredNotes(filtered);
@@ -390,8 +414,9 @@ export const notesApi = {
       const res = await apiClient.put<NoteCollaborator[]>(`/api/notes/${noteId}/collaborators`, { collaborators });
       setBackendStatus(true);
       return res.data;
-    } catch {
+    } catch (err) {
       setBackendStatus(false);
+      if (!MOCK_MODE) throw err;
       const notes = getStoredNotes();
       const note = notes.find((n) => n.id === noteId);
       if (note) {
@@ -414,8 +439,9 @@ export const notesApi = {
       const res = await apiClient.post<Comment>(`/api/notes/${noteId}/comments`, newComment);
       setBackendStatus(true);
       return res.data;
-    } catch {
+    } catch (err) {
       setBackendStatus(false);
+      if (!MOCK_MODE) throw err;
       const notes = getStoredNotes();
       const note = notes.find((n) => n.id === noteId);
       if (note) {
@@ -431,8 +457,9 @@ export const notesApi = {
       await apiClient.delete(`/api/notes/${noteId}/comments/${commentId}`);
       setBackendStatus(true);
       return { success: true };
-    } catch {
+    } catch (err) {
       setBackendStatus(false);
+      if (!MOCK_MODE) throw err;
       const notes = getStoredNotes();
       const note = notes.find((n) => n.id === noteId);
       if (note) {
@@ -453,8 +480,9 @@ export const chatApi = {
       const res = await apiClient.get<ChatMessage[]>(`/api/chat/${room}/messages`);
       setBackendStatus(true);
       return res.data;
-    } catch {
+    } catch (err) {
       setBackendStatus(false);
+      if (!MOCK_MODE) throw err;
       return getStoredChat(room);
     }
   },
@@ -477,8 +505,9 @@ export const chatApi = {
       const res = await apiClient.post<ChatMessage>(`/api/chat/${fullMsg.room}/messages`, fullMsg);
       setBackendStatus(true);
       return res.data;
-    } catch {
+    } catch (err) {
       setBackendStatus(false);
+      if (!MOCK_MODE) throw err;
       const existing = getStoredChat(fullMsg.room);
       const updated = [...existing, fullMsg];
       saveStoredChat(fullMsg.room, updated);
@@ -499,8 +528,9 @@ export const aiApi = {
       });
       setBackendStatus(true);
       return res.data;
-    } catch {
+    } catch (err) {
       setBackendStatus(false);
+      if (!MOCK_MODE) throw err;
       // Fallback local intelligence parsing all blocks
       const headings = blocks.filter((b) => b.type === 'HEADING').map((b) => b.content);
       const paragraphs = blocks.filter((b) => b.type === 'PARAGRAPH').map((b) => b.content);
@@ -532,8 +562,9 @@ export const aiApi = {
       const res = await apiClient.post('/api/ai/tasks', { noteId, blocks });
       setBackendStatus(true);
       return res.data;
-    } catch {
+    } catch (err) {
       setBackendStatus(false);
+      if (!MOCK_MODE) throw err;
       // Local fallback logic extracting tasks from checklist & paragraph items
       const tasks: Array<{ task: string; priority: 'HIGH' | 'MEDIUM' | 'LOW'; sourceBlockId?: string }> = [];
 
@@ -579,8 +610,9 @@ export const aiApi = {
       });
       setBackendStatus(true);
       return res.data;
-    } catch {
+    } catch (err) {
       setBackendStatus(false);
+      if (!MOCK_MODE) throw err;
       const q = question.toLowerCase();
       const title = noteContext.title;
       const blocks = noteContext.blocks;

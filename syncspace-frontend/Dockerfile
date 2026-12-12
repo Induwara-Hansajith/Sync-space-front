@@ -17,6 +17,7 @@ RUN npm run build
 
 # Stage 2: Serve application with lightweight Nginx
 FROM nginx:alpine
+ENV API_GATEWAY_URL=http://host.docker.internal:8080
 
 # Remove default nginx website
 RUN rm -rf /usr/share/nginx/html/*
@@ -25,7 +26,7 @@ RUN rm -rf /usr/share/nginx/html/*
 COPY --from=build /app/dist /usr/share/nginx/html
 
 # Copy custom nginx configuration for SPA routing and reverse proxy
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 
 EXPOSE 80
 

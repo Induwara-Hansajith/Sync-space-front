@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { User, ChatMessage } from '../../types';
 import { webSocketService, ConnectionStatus } from '../../services/websocket';
-import { chatApi, onBackendStatusChange } from '../../services/api';
+import { chatApi } from '../../services/api';
 import {
   Hash,
   Send,
@@ -25,6 +25,7 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState('');
   const [wsStatus, setWsStatus] = useState<ConnectionStatus>('DISCONNECTED');
+  const [chatError, setChatError] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -32,19 +33,19 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
   // Monitor connection statuses
   useEffect(() => {
     const unsubWs = webSocketService.onStatusChange(setWsStatus);
-    const unsubApi = onBackendStatusChange(() => {});
 
     return () => {
       unsubWs();
-      unsubApi();
     };
   }, []);
 
   // Subscribe to channel messages via STOMP and load history
   useEffect(() => {
-    // Load historical messages from API or local fallback
     chatApi.getRecentMessages(currentChannel).then((initial) => {
       setMessages(initial);
+      setChatError(null);
+    }).catch(() => {
+      setChatError('Unable to load chat history from the backend.');
     });
 
     // Subscribe to STOMP topic (/topic/chat/{room})
@@ -72,9 +73,7 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
     if (!inputMessage.trim()) return;
 
     const content = inputMessage.trim();
-    setInputMessage('');
-
-    webSocketService.sendMessage(currentChannel, {
+    const sent = webSocketService.sendMessage(currentChannel, {
       room: currentChannel,
       senderId: currentUser.id,
       senderName: currentUser.displayName,
@@ -82,6 +81,12 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
       senderAvatarColor: currentUser.avatarColor,
       content,
     });
+    if (sent) {
+      setInputMessage('');
+      setChatError(null);
+    } else {
+      setChatError('Chat service is disconnected. Your message was not sent.');
+    }
   };
 
   // Quick action: insert @ai mention
@@ -131,10 +136,10 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
           ) : (
             <div
               className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-discordBlurple/15 border border-discordBlurple/30 text-[10px] text-discordBlurple font-mono"
-              title="Local Real-Time Fallback Mode (Simulated Sync & @ai Bot active)"
+              title={wsStatus === 'CONNECTING' ? 'Connecting to the chat service' : 'Chat service is disconnected'}
             >
               <WifiOff className="w-3 h-3 text-discordBlurple" />
-              <span>Local Sync</span>
+              <span>{wsStatus === 'CONNECTING' ? 'Connecting' : 'Disconnected'}</span>
             </div>
           )}
         </div>
@@ -241,6 +246,11 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser }) => 
       {/* Message Input Box */}
       <div className="p-3 border-t border-[#18191c] bg-black shrink-0">
         <form onSubmit={handleSendMessage} className="space-y-2">
+          {chatError && (
+            <p role="status" className="text-[10px] text-discordRed px-1">
+              {chatError}
+            </p>
+          )}
           <div className="relative flex items-center bg-[#0a0a0c] border border-[#1c1d22] focus-within:border-discordBlurple rounded-lg">
             <button
               type="button"

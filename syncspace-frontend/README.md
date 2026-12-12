@@ -1,6 +1,6 @@
 # Sync-Space Frontend
 
-A production-ready, Discord-inspired collaborative workspace frontend engineered with **Vite, React 18, TypeScript, and Tailwind CSS**. Designed to connect with a Spring Cloud microservices architecture (API Gateway, Notes Service, Chat Service, and AI Service), with zero-failure offline mock fallback.
+A Discord-inspired collaborative workspace frontend engineered with **Vite, React 18, TypeScript, and Tailwind CSS**. It connects to a Spring Cloud microservices architecture (API Gateway, Notes Service, Chat Service, and AI Service). Backend failures are reported instead of silently switching to local mock data.
 
 ---
 
@@ -30,7 +30,7 @@ A production-ready, Discord-inspired collaborative workspace frontend engineered
   - Real-time STOMP over SockJS client subscribing to `/topic/chat/{room}` and sending to `/app/chat/{room}`.
   - Channel switcher: `#general-chat`, `#dev-team`, `#architecture`.
   - **`@ai` Mention Detection**: Typing `@ai <question>` triggers a public bot response with a Discord-styled `BOT` badge and sparkles icon.
-  - Live connection status badge indicating STOMP Live or Local Sync fallback.
+  - Live connection status badge indicating STOMP Live, Connecting, or Disconnected.
 
 ### 2. Authentication & Profile
 - **AuthScreen**: Discord-styled sign-in and registration screen.
@@ -72,7 +72,6 @@ syncspace-frontend/
 ├── tsconfig.json               # TypeScript compiler config
 ├── vite.config.ts              # Vite config with SockJS polyfills
 ├── .env.example                # Environment variables template
-├── .env                        # Local environment variables
 └── src/
     ├── App.tsx                 # Core application layout and state
     ├── main.tsx                # React DOM mount point
@@ -80,7 +79,7 @@ syncspace-frontend/
     ├── types/
     │   └── index.ts            # Type definitions (User, Note, Block, etc.)
     ├── services/
-    │   ├── api.ts              # Axios instance & local fallback mock mode
+    │   ├── api.ts              # Axios instance & opt-in local mock mode
     │   └── websocket.ts        # STOMP / SockJS client & bot dispatcher
     └── components/
         ├── auth/
@@ -110,9 +109,10 @@ npm install
 Copy `.env.example` to `.env`:
 ```env
 VITE_API_GATEWAY_URL=http://localhost:8080
-VITE_WS_URL=http://localhost:8080/ws-chat
+VITE_WS_URL=http://localhost:8080/ws
+VITE_ENABLE_MOCK_MODE=false
 ```
-*(If the backend is not running, the application will automatically activate its rich Local Fallback Mock Mode with zero errors!)*
+Mock data is disabled by default. To explicitly enable local mock data for development, set `VITE_ENABLE_MOCK_MODE=true`. In production, failed API requests remain failures and the gateway indicator reports the connection state.
 
 ### 3. Run Development Server
 ```bash
@@ -139,4 +139,4 @@ Or via Docker Compose:
 ```bash
 docker-compose up -d
 ```
-The Nginx server will serve the optimized SPA on port 3000 and proxy `/api/` and `/ws-chat` requests to the Spring Cloud Gateway.
+The Nginx server serves the optimized SPA on port 3000 and proxies `/api/` and `/ws` requests to the Spring Cloud Gateway at `http://host.docker.internal:8080`. Set `API_GATEWAY_URL` in the Compose environment to use a different gateway address. The gateway must be reachable from the Docker host on port 8080.
