@@ -102,6 +102,7 @@ export const App: React.FC = () => {
   const [onlineMembers, setOnlineMembers] = useState<OnlineMember[]>([]);
   const [presenceLoaded, setPresenceLoaded] = useState(false);
   const [isChannelsLoading, setIsChannelsLoading] = useState(false);
+  const [deletingChannelId, setDeletingChannelId] = useState<string | null>(null);
   const [activeNote, setActiveNote] = useState<Note | null>(null);
   const [activeChannelId, setActiveChannelId] = useState(getInitialChannel);
   const [initialInviteCode, setInitialInviteCode] = useState(getInitialInviteCode);
@@ -530,6 +531,33 @@ export const App: React.FC = () => {
     showToast('Note deleted.');
   };
 
+  const handleDeleteNoteChannel = async (channel: Channel) => {
+    if (!activeWorkspace || deletingChannelId !== null) return;
+    const confirmed = window.confirm(
+      `Remove "${channel.name}" from this workspace? The note itself will be kept.`
+    );
+    if (!confirmed) return;
+
+    setDeletingChannelId(channel.id);
+    try {
+      await workspacesApi.deleteChannel(activeWorkspace.id, channel.id);
+    } catch {
+      showToast('The note channel could not be removed. Check your workspace permissions and API connection.');
+      setDeletingChannelId(null);
+      return;
+    }
+
+    setWorkspaceChannels((current) => current.filter((entry) => entry.id !== channel.id));
+    if (activeChannelId === channel.id || activeChannelId === `docs:${channel.id}`) {
+      const nextChannel = workspaceChannels.find((entry) => entry.id !== channel.id && entry.type === 'TEXT')
+        || workspaceChannels.find((entry) => entry.id !== channel.id);
+      setActiveChannelId(nextChannel?.id || '');
+      setActiveStage(nextChannel?.type === 'TEXT' ? 'CHAT' : 'NOTE');
+    }
+    setDeletingChannelId(null);
+    showToast('Note channel removed. The note is still available in your notes.');
+  };
+
   const handleInsertResponse = (message: AiMessage) => {
     if (!activeNote) return;
     handleUpdateNote({ ...activeNote, blocks: [...activeNote.blocks, ...makeResponseBlocks(message)] });
@@ -639,6 +667,8 @@ export const App: React.FC = () => {
               isPresenceReady={presenceLoaded}
               isLoading={isNotesLoading || isChannelsLoading}
               onSelectChannel={selectChannel}
+              onDeleteNoteChannel={(channel) => void handleDeleteNoteChannel(channel)}
+              deletingChannelId={deletingChannelId}
               onCreateNote={() => void handleCreateNote()}
               onOpenProfile={() => setIsProfileOpen(true)}
               onLogout={() => void handleLogout()}
@@ -789,6 +819,8 @@ export const App: React.FC = () => {
                   isPresenceReady={presenceLoaded}
                   isLoading={isNotesLoading || isChannelsLoading}
                   onSelectChannel={selectChannel}
+                  onDeleteNoteChannel={(channel) => void handleDeleteNoteChannel(channel)}
+                  deletingChannelId={deletingChannelId}
                   onCreateNote={() => {
                     setIsMobileNavOpen(false);
                     void handleCreateNote();

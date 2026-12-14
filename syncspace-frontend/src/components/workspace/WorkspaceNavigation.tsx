@@ -9,6 +9,7 @@ import {
   Plus,
   Settings,
   Sparkles,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
@@ -74,6 +75,8 @@ interface ChannelSidebarProps {
   isPresenceReady: boolean;
   isLoading: boolean;
   onSelectChannel: (channel: Channel) => void;
+  onDeleteNoteChannel: (channel: Channel) => void;
+  deletingChannelId: string | null;
   onCreateNote: () => void;
   onOpenProfile: () => void;
   onLogout: () => void;
@@ -95,6 +98,8 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
   isPresenceReady,
   isLoading,
   onSelectChannel,
+  onDeleteNoteChannel,
+  deletingChannelId,
   onCreateNote,
   onOpenProfile,
   onLogout,
@@ -125,21 +130,34 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
   const channelButton = (channel: Channel) => {
     const selected = channel.id === activeChannelId;
     return (
-      <button
-        key={channel.id}
-        type="button"
-        onClick={() => onSelectChannel(channel)}
-        title={channel.name}
-        className={`group flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
-          selected ? 'bg-discordActive/55 text-discordText' : 'text-slate-400 hover:bg-discordHover/20 hover:text-slate-200'
-        }`}
-      >
-        {channel.type === 'TEXT' ? <Hash className={`h-4 w-4 shrink-0 ${selected ? 'text-indigo-300' : 'text-slate-500'}`} /> : <BookOpen className={`h-4 w-4 shrink-0 ${selected ? 'text-indigo-300' : 'text-slate-500'}`} />}
-        <span className="min-w-0 flex-1 truncate">{channel.name}</span>
-        {channel.type !== 'TEXT' && (
-          <span className="hidden text-[10px] text-slate-600 group-hover:block">{notes.find((note) => note.id === channel.noteId)?.blocks.length}</span>
+      <div key={channel.id} className="group flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => onSelectChannel(channel)}
+          title={channel.name}
+          className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
+            selected ? 'bg-discordActive/55 text-discordText' : 'text-slate-400 hover:bg-discordHover/20 hover:text-slate-200'
+          }`}
+        >
+          {channel.type === 'TEXT' ? <Hash className={`h-4 w-4 shrink-0 ${selected ? 'text-indigo-300' : 'text-slate-500'}`} /> : <BookOpen className={`h-4 w-4 shrink-0 ${selected ? 'text-indigo-300' : 'text-slate-500'}`} />}
+          <span className="min-w-0 flex-1 truncate">{channel.name}</span>
+          {channel.type !== 'TEXT' && (
+            <span className="hidden text-[10px] text-slate-600 group-hover:block">{notes.find((note) => note.id === channel.noteId)?.blocks.length}</span>
+          )}
+        </button>
+        {channel.type === 'NOTE' && (server.role === 'OWNER' || server.role === 'ADMIN') && (
+          <button
+            type="button"
+            aria-label={`Remove note channel ${channel.name}`}
+            title="Remove note channel (the note will be kept)"
+            disabled={deletingChannelId !== null}
+            onClick={() => onDeleteNoteChannel(channel)}
+            className="shrink-0 rounded-md p-1.5 text-slate-600 transition hover:bg-red-400/10 hover:text-red-300 disabled:cursor-wait disabled:opacity-40"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
         )}
-      </button>
+      </div>
     );
   };
 
