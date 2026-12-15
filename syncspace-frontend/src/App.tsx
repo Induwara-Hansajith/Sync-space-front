@@ -273,18 +273,18 @@ export const App: React.FC = () => {
   }, [activeWorkspaceId, currentUser, showToast]);
 
   useEffect(() => {
-    if (!activeChannel) {
-      setActiveNote(null);
-      return;
-    }
+    if (!activeChannel) return;
     setActiveStage(activeChannel.type === 'TEXT' ? 'CHAT' : 'NOTE');
-    if (!activeChannel.noteId) {
+  }, [activeChannel?.id, activeChannel?.type]);
+
+  useEffect(() => {
+    if (!activeChannel || !activeChannel.noteId) {
       setActiveNote(null);
       return;
     }
     const note = notes.find((item) => item.id === activeChannel.noteId);
-    if (note) setActiveNote(note);
-  }, [activeChannel?.id, activeChannel?.noteId, activeChannel?.type, notes]);
+    if (note) setActiveNote((current) => current === note ? current : note);
+  }, [activeChannel?.id, activeChannel?.noteId, notes]);
 
   useEffect(() => {
     const noteId = activeNote?.id;
@@ -300,9 +300,17 @@ export const App: React.FC = () => {
         || conflictedNoteIds.current.has(noteId)
       ) return;
 
+      const editVersionAtStart = noteUpdateVersions.current.get(noteId) || 0;
       requestInFlight = true;
       try {
         const latestVersion = await notesApi.getNoteVersion(noteId);
+        if (
+          !active
+          || (noteUpdateVersions.current.get(noteId) || 0) !== editVersionAtStart
+          || noteSaveQueues.current.has(noteId)
+          || noteSaveTimers.current.has(noteId)
+          || conflictedNoteIds.current.has(noteId)
+        ) return;
         if (latestVersion === noteServerVersions.current.get(noteId)) {
           noteSyncErrorNotified.current = false;
           return;
@@ -310,6 +318,7 @@ export const App: React.FC = () => {
         const latest = await notesApi.getNoteById(noteId);
         if (
           !active
+          || (noteUpdateVersions.current.get(noteId) || 0) !== editVersionAtStart
           || noteSaveQueues.current.has(noteId)
           || noteSaveTimers.current.has(noteId)
           || conflictedNoteIds.current.has(noteId)
@@ -463,8 +472,14 @@ export const App: React.FC = () => {
           const saved = await notesApi.updateNote(updated.id, { ...updated, updatedAt: expectedUpdatedAt });
           noteServerVersions.current.set(saved.id, saved.updatedAt);
           if (noteUpdateVersions.current.get(updated.id) === version) {
-            setNotes((current) => current.map((note) => note.id === saved.id ? saved : note));
-            setActiveNote((current) => current?.id === saved.id ? saved : current);
+            const mergeSavedMetadata = (note: Note): Note => ({
+              ...note,
+              updatedAt: saved.updatedAt,
+              collaborators: saved.collaborators,
+              comments: saved.comments,
+            });
+            setNotes((current) => current.map((note) => note.id === saved.id ? mergeSavedMetadata(note) : note));
+            setActiveNote((current) => current?.id === saved.id ? mergeSavedMetadata(current) : current);
           } else {
             setNotes((current) => current.map((note) => note.id === saved.id ? { ...note, updatedAt: saved.updatedAt } : note));
             setActiveNote((current) => current?.id === saved.id ? { ...current, updatedAt: saved.updatedAt } : current);
