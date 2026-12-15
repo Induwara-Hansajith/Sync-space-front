@@ -111,16 +111,22 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
         onUpdateNote(updated);
     };
 
-  const handleAddComment = (commentText: string) => {
-    if (!activeNote) return;
-    const newComment = {
-      id: `c-${Date.now()}`,
-      noteId: activeNote.id,
-      authorId: currentUser.id,
-      authorName: currentUser.displayName,
-      authorAvatarColor: currentUser.avatarColor,
-      content: commentText,
-      createdAt: new Date().toISOString(),
+    const handleAddComment = (commentText: string) => {
+        if (!activeNote) return;
+        const newComment = {
+            id: `c-${Date.now()}`,
+            noteId: activeNote.id,
+            authorId: currentUser.id,
+            authorName: currentUser.displayName,
+            authorAvatarColor: currentUser.avatarColor,
+            content: commentText,
+            createdAt: new Date().toISOString(),
+        };
+        const updated = {
+            ...activeNote,
+            comments: [...(activeNote.comments || []), newComment],
+        };
+        onUpdateNote(updated);
     };
 
     const handleDeleteComment = (commentId: string) => {

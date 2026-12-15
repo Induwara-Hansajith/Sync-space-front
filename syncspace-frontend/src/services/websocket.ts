@@ -246,20 +246,18 @@ class WebSocketService {
     public sendMessage(room: string, message: Omit<ChatMessage, "id" | "timestamp" | "senderAvatarUrl">): boolean {
         if (!this.client?.connected) return false;
 
-        const payload = {
-            id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-            room: message.room,
+        const outboundPayload = {
+            room: message.room || room,
             senderId: message.senderId,
             senderName: message.senderName,
             senderRole: message.senderRole,
             senderAvatarColor: message.senderAvatarColor,
             content: message.content,
-            timestamp: new Date().toISOString(),
         };
 
         this.client.publish({
             destination: `/app/send/${room}`,
-            body: JSON.stringify(payload),
+            body: JSON.stringify(outboundPayload),
         });
 
         return true;
@@ -299,66 +297,6 @@ class WebSocketService {
         this.workspaceId = null;
         this.setStatus("DISCONNECTED");
     }
-  }
-
-  private dispatchMessage(room: string, message: ChatMessage) {
-    const callbacks = this.messageCallbacks.get(room);
-    if (callbacks) {
-      callbacks.forEach((cb) => cb(message));
-    }
-  }
-
-  public sendMessage(room: string, message: Omit<ChatMessage, 'id' | 'timestamp'>): boolean {
-    if (!this.client?.connected) return false;
-
-    const outboundPayload = {
-      room: message.room || room,
-      senderId: message.senderId,
-      senderName: message.senderName,
-      senderRole: message.senderRole,
-      senderAvatarColor: message.senderAvatarColor,
-      content: message.content,
-    };
-
-    this.client.publish({
-      destination: `/app/send/${room}`,
-      body: JSON.stringify(outboundPayload),
-    });
-
-    return true;
-  }
-
-  public refreshIdentity() {
-    const oldClient = this.client;
-    if (!oldClient) return;
-    this.client = null;
-    this.roomSubscriptions.clear();
-    this.typingSubscriptions.clear();
-    this.presenceSubscriptions.clear();
-    this.setStatus('CONNECTING');
-    void oldClient.deactivate().catch((error: unknown) => {
-      console.error('Failed to refresh STOMP session identity:', error);
-    }).finally(() => {
-      if (!this.client) this.initClient();
-    });
-  }
-
-  public disconnect() {
-    const client = this.client;
-    this.client = null;
-    this.roomSubscriptions.forEach((unsubscribe) => unsubscribe());
-    this.typingSubscriptions.forEach((unsubscribe) => unsubscribe());
-    this.presenceSubscriptions.forEach((unsubscribe) => unsubscribe());
-    this.roomSubscriptions.clear();
-    this.typingSubscriptions.clear();
-    this.presenceSubscriptions.clear();
-    this.messageCallbacks.clear();
-    this.typingCallbacks.clear();
-    this.presenceCallbacks.clear();
-    if (client) void client.deactivate();
-    this.workspaceId = null;
-    this.setStatus('DISCONNECTED');
-  }
 }
 
 export const webSocketService = new WebSocketService();

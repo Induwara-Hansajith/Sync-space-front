@@ -1121,10 +1121,11 @@ export const App: React.FC = () => {
       senderName: currentUser.displayName,
       senderRole: effectiveRole,
       senderAvatarColor: currentUser.avatarColor,
-      senderAvatarUrl: currentUser.avatarUrl,
       content,
     });
-    showToast(sent ? 'AI response sent to the active channel.' : 'Chat is disconnected. The response was not sent.');
+    showToast(
+      sent ? "AI response sent to the active channel." : "Chat is disconnected. The response was not sent.",
+    );
   };
 
   const handleSelectWorkspace = (workspace: Server) => {
@@ -1145,19 +1146,27 @@ export const App: React.FC = () => {
     showToast(`Workspace “${workspace.name}” created.`);
   };
 
-  const handleSendToChannel = (content: string) => {
-    if (!currentUser || !activeChannel || !chatRoomId) return;
-    const sent = webSocketService.sendMessage(chatRoomId, {
-      room: chatRoomId,
-      senderId: currentUser.id,
-      senderName: currentUser.displayName,
-      senderRole: effectiveRole,
-      senderAvatarColor: currentUser.avatarColor,
-      content,
-    });
-    showToast(
-      sent ? "AI response sent to the active channel." : "Chat is disconnected. The response was not sent.",
-    );
+  const handleJoinWorkspace = async (value: string) => {
+    const fromLink = (() => {
+      try {
+        return new URL(value).searchParams.get("invite");
+      } catch {
+        return null;
+      }
+    })();
+    const code = fromLink || value.trim();
+    const workspace = await workspacesApi.joinWorkspace(code);
+    const refreshed = await workspacesApi.getWorkspaces();
+    setWorkspaces(refreshed);
+    setActiveWorkspaceId(workspace.id);
+    setWorkspaceChannels([]);
+    setActiveChannelId("");
+    setInitialInviteCode("");
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.delete("invite");
+    window.history.replaceState(null, "", `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`);
+    setIsWorkspaceManagerOpen(false);
+    showToast(`Joined “${workspace.name}”.`);
   };
 
   const handleCreateTextChannel = async (name: string, category: string) => {

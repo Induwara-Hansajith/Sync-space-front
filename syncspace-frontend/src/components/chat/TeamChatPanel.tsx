@@ -156,9 +156,6 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({
                         )
                         .map(m => m.senderId),
                 ),
-                        )
-                        .map(m => m.senderId),
-                ),
             ];
             if (senderIds.length > 0) {
                 onEnsureUsers({ userIds: senderIds });
