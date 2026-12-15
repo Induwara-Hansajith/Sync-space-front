@@ -180,7 +180,6 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({
       senderName: currentUser.displayName,
       senderRole: currentUser.role,
       senderAvatarColor: currentUser.avatarColor,
-      senderAvatarUrl: currentUser.avatarUrl,
       content,
     });
     if (sent) {

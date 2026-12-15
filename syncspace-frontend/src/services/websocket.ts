@@ -48,6 +48,7 @@ class WebSocketService {
         reconnectDelay: 5000,
         heartbeatIncoming: 4000,
         heartbeatOutgoing: 4000,
+        splitLargeFrames: true,
         debug: (str) => {
           // Keep internal logs quiet in production, but available for debugging
           if (import.meta.env.DEV && false) {
@@ -245,15 +246,18 @@ class WebSocketService {
   public sendMessage(room: string, message: Omit<ChatMessage, 'id' | 'timestamp'>): boolean {
     if (!this.client?.connected) return false;
 
-    const fullMessage: ChatMessage = {
-      ...message,
-      id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-      timestamp: new Date().toISOString(),
+    const outboundPayload = {
+      room: message.room || room,
+      senderId: message.senderId,
+      senderName: message.senderName,
+      senderRole: message.senderRole,
+      senderAvatarColor: message.senderAvatarColor,
+      content: message.content,
     };
 
     this.client.publish({
       destination: `/app/send/${room}`,
-      body: JSON.stringify(fullMessage),
+      body: JSON.stringify(outboundPayload),
     });
 
     return true;

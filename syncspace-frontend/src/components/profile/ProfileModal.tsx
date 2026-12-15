@@ -58,6 +58,58 @@ const BANNER_PRESETS = [
   },
 ];
 
+const MAX_RAW_AVATAR_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_AVATAR_DATA_LENGTH = 512 * 1024;
+const AVATAR_MAX_DIMENSION = 256;
+const AVATAR_COMPRESSION_QUALITY = 0.8;
+
+const compressAvatarFile = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new window.Image();
+
+    img.onload = () => {
+      try {
+        const longestSide = Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height, 1);
+        const scale = Math.min(1, AVATAR_MAX_DIMENSION / longestSide);
+        const targetWidth = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
+        const targetHeight = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Could not process profile picture.'));
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+        let dataUrl = canvas.toDataURL('image/webp', AVATAR_COMPRESSION_QUALITY);
+        if (!dataUrl.startsWith('data:image/webp') || dataUrl.length > MAX_AVATAR_DATA_LENGTH) {
+          dataUrl = canvas.toDataURL('image/jpeg', AVATAR_COMPRESSION_QUALITY);
+        }
+
+        if (dataUrl.length > MAX_AVATAR_DATA_LENGTH) {
+          reject(new Error('Compressed profile picture still exceeds the 512 KB limit.'));
+          return;
+        }
+        resolve(dataUrl);
+      } catch {
+        reject(new Error('Could not compress profile picture.'));
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Selected file is not a valid image.'));
+    };
+
+    img.src = objectUrl;
+  });
+
 export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClose, onSave }) => {
   const [displayName, setDisplayName] = useState(user.displayName);
   const [status, setStatus] = useState<UserStatus>(user.status);
@@ -84,16 +136,22 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
 
   if (!isOpen) return null;
 
-  const handleAvatarFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (typeof reader.result === 'string') {
-          setAvatarUrl(reader.result);
-        }
-      };
-      reader.readAsDataURL(file);
+    e.target.value = '';
+    if (!file) return;
+
+    if (file.size > MAX_RAW_AVATAR_FILE_BYTES) {
+      setSaveError('Profile picture file is too large (max 10 MB).');
+      return;
+    }
+
+    setSaveError('');
+    try {
+      const compressedDataUrl = await compressAvatarFile(file);
+      setAvatarUrl(compressedDataUrl);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Could not process profile picture.');
     }
   };
 
@@ -112,6 +170,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (avatarUrl.trim().length > MAX_AVATAR_DATA_LENGTH) {
+      setSaveError('Profile picture exceeds the 512 KB limit. Upload the image to compress it automatically or use a shorter image URL.');
+      return;
+    }
     setSaving(true);
     setSaveError('');
     try {

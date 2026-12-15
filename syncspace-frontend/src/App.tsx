@@ -1060,7 +1060,6 @@ export const App: React.FC = () => {
       senderName: currentUser.displayName,
       senderRole: effectiveRole,
       senderAvatarColor: currentUser.avatarColor,
-      senderAvatarUrl: currentUser.avatarUrl,
       content,
     });
     showToast(sent ? 'AI response sent to the active channel.' : 'Chat is disconnected. The response was not sent.');
