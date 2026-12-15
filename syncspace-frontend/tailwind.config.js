@@ -24,7 +24,7 @@ export default {
         discordHover: '#662249',
         discordActive: '#44174e',
         discordBlurple: '#a34054',
-        discordGreen: '#a34054',
+        discordGreen: '#22c55e',
         discordYellow: '#ed9e59',
         discordFuchsia: '#a34054',
         discordRed: '#a34054',

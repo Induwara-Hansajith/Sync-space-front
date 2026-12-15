@@ -460,9 +460,11 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
           </div>
         )}
         <div className="flex items-center gap-2 rounded-xl bg-white/[0.035] p-2">
-          <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full bg-indigo-500/30 text-center text-xs font-bold leading-8 text-indigo-100">
-            {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : user.displayName.slice(0, 1).toUpperCase()}
-            <span className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-discordDark ${user.status === 'ONLINE' ? 'bg-discordBlurple' : user.status === 'IDLE' ? 'bg-discordYellow' : user.status === 'DND' ? 'bg-discordRed' : 'bg-discordMuted'}`} />
+          <div className="relative h-8 w-8 shrink-0">
+            <div className="h-full w-full overflow-hidden rounded-full bg-indigo-500/30 text-center text-xs font-bold leading-8 text-indigo-100">
+              {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : user.displayName.slice(0, 1).toUpperCase()}
+            </div>
+            <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-discordDark ${user.status === 'ONLINE' ? 'bg-discordGreen' : user.status === 'IDLE' ? 'bg-discordYellow' : user.status === 'DND' ? 'bg-discordRed' : 'bg-discordMuted'}`} />
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-xs font-semibold text-slate-100">{user.displayName}</div>
