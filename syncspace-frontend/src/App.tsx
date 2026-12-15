@@ -1147,18 +1147,20 @@ export const App: React.FC = () => {
         showToast(`Workspace “${workspace.name}” created.`);
     };
 
-  const handleSendToChannel = (content: string) => {
-    if (!currentUser || !activeChannel || !chatRoomId) return;
-    const sent = webSocketService.sendMessage(chatRoomId, {
-      room: chatRoomId,
-      senderId: currentUser.id,
-      senderName: currentUser.displayName,
-      senderRole: effectiveRole,
-      senderAvatarColor: currentUser.avatarColor,
-      content,
-    });
-    showToast(sent ? 'AI response sent to the active channel.' : 'Chat is disconnected. The response was not sent.');
-  };
+    const handleSendToChannel = (content: string) => {
+        if (!currentUser || !activeChannel || !chatRoomId) return;
+        const sent = webSocketService.sendMessage(chatRoomId, {
+            room: chatRoomId,
+            senderId: currentUser.id,
+            senderName: currentUser.displayName,
+            senderRole: effectiveRole,
+            senderAvatarColor: currentUser.avatarColor,
+            content,
+        });
+        showToast(
+            sent ? "AI response sent to the active channel." : "Chat is disconnected. The response was not sent.",
+        );
+    };
 
     const handleCreateTextChannel = async (name: string, category: string) => {
         if (!activeWorkspace) throw new Error("Select a workspace first.");

@@ -176,21 +176,21 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({
             return;
         }
 
-    const sent = webSocketService.sendMessage(channelId, {
-      room: channelId,
-      senderId: currentUser.id,
-      senderName: currentUser.displayName,
-      senderRole: currentUser.role,
-      senderAvatarColor: currentUser.avatarColor,
-      content,
-    });
-    if (sent) {
-      setInputMessage('');
-      stopTyping();
-    } else {
-      onNotify('Chat service is disconnected. Your message was not sent.');
-    }
-  };
+        const sent = webSocketService.sendMessage(channelId, {
+            room: channelId,
+            senderId: currentUser.id,
+            senderName: currentUser.displayName,
+            senderRole: currentUser.role,
+            senderAvatarColor: currentUser.avatarColor,
+            content,
+        });
+        if (sent) {
+            setInputMessage("");
+            stopTyping();
+        } else {
+            onNotify("Chat service is disconnected. Your message was not sent.");
+        }
+    };
 
     const stopTyping = () => {
         if (typingIdleTimerRef.current !== null) {

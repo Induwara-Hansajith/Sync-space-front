@@ -242,24 +242,24 @@ class WebSocketService {
         }
     }
 
-  public sendMessage(room: string, message: Omit<ChatMessage, 'id' | 'timestamp' | 'senderAvatarUrl'>): boolean {
-    if (!this.client?.connected) return false;
+    public sendMessage(room: string, message: Omit<ChatMessage, "id" | "timestamp" | "senderAvatarUrl">): boolean {
+        if (!this.client?.connected) return false;
 
-    const payload = {
-      id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-      room: message.room,
-      senderId: message.senderId,
-      senderName: message.senderName,
-      senderRole: message.senderRole,
-      senderAvatarColor: message.senderAvatarColor,
-      content: message.content,
-      timestamp: new Date().toISOString(),
-    };
+        const payload = {
+            id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+            room: message.room,
+            senderId: message.senderId,
+            senderName: message.senderName,
+            senderRole: message.senderRole,
+            senderAvatarColor: message.senderAvatarColor,
+            content: message.content,
+            timestamp: new Date().toISOString(),
+        };
 
-    this.client.publish({
-      destination: `/app/send/${room}`,
-      body: JSON.stringify(payload),
-    });
+        this.client.publish({
+            destination: `/app/send/${room}`,
+            body: JSON.stringify(payload),
+        });
 
         return true;
     }
