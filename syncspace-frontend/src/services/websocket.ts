@@ -181,6 +181,7 @@ class WebSocketService {
           senderName: payload.senderName || (isBot ? 'SyncBot AI' : senderId),
           senderRole: payload.senderRole || 'VIEWER',
           senderAvatarColor: payload.senderAvatarColor || '#5865F2',
+          senderAvatarUrl: payload.senderAvatarUrl || undefined,
           content: payload.content || '',
           timestamp: payload.timestamp || new Date().toISOString(),
           isBot,
@@ -256,6 +257,21 @@ class WebSocketService {
     });
 
     return true;
+  }
+
+  public refreshIdentity() {
+    const oldClient = this.client;
+    if (!oldClient) return;
+    this.client = null;
+    this.roomSubscriptions.clear();
+    this.typingSubscriptions.clear();
+    this.presenceSubscriptions.clear();
+    this.setStatus('CONNECTING');
+    void oldClient.deactivate().catch((error: unknown) => {
+      console.error('Failed to refresh STOMP session identity:', error);
+    }).finally(() => {
+      if (!this.client) this.initClient();
+    });
   }
 
   public disconnect() {

@@ -5,6 +5,7 @@ import {
   Role,
   Comment,
   ROLE_DEFINITIONS,
+  PublicUserProfile,
   User,
 } from '../../types';
 import {
@@ -33,6 +34,7 @@ import {
   GripVertical,
 } from 'lucide-react';
 import { CustomDropdown, DropdownOption } from '../ui/CustomDropdown';
+import { UserAvatar } from '../ui/UserAvatar';
 
 const CODE_LANGUAGES: DropdownOption<string>[] = [
   { value: 'typescript', label: 'TypeScript' },
@@ -72,6 +74,7 @@ interface InlineBlockEditorProps {
   comments: Comment[];
   effectiveRole: Role;
   currentUser: User;
+  userProfilesById?: Record<string, PublicUserProfile>;
   onUpdateBlocks: (blocks: ContentBlock[]) => void;
   onAddComment: (content: string) => void;
   onDeleteComment: (commentId: string) => void;
@@ -82,6 +85,7 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
   comments,
   effectiveRole,
   currentUser,
+  userProfilesById = {},
   onUpdateBlocks,
   onAddComment,
   onDeleteComment,
@@ -905,25 +909,35 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
               </div>
             ) : (
               <div className="space-y-2.5">
-                {comments.map((comment) => (
+                {comments.map((comment) => {
+                  const isSelf = comment.authorId === currentUser.id;
+                  const authorProfile = userProfilesById[comment.authorId];
+                  const commentAvatarSrc = isSelf
+                    ? currentUser.avatarUrl
+                    : authorProfile !== undefined
+                      ? authorProfile.avatarUrl
+                      : comment.authorAvatarUrl;
+                  const commentAvatarColor = isSelf
+                    ? currentUser.avatarColor
+                    : authorProfile?.avatarColor || comment.authorAvatarColor || '#5865F2';
+                  const commentAuthorName = isSelf
+                    ? currentUser.displayName
+                    : authorProfile?.displayName || comment.authorName;
+                  return (
                   <div
                     key={comment.id}
                     className="p-3 rounded-lg bg-discordDark border border-discordHairline flex items-start justify-between gap-3"
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
-                      <div
+                      <UserAvatar
+                        src={commentAvatarSrc}
+                        name={commentAuthorName}
+                        color={commentAvatarColor}
                         className="w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs text-white shrink-0 shadow overflow-hidden"
-                        style={{ backgroundColor: comment.authorId === currentUser.id && currentUser.avatarUrl ? undefined : comment.authorAvatarColor }}
-                      >
-                        {comment.authorId === currentUser.id && currentUser.avatarUrl ? (
-                          <img src={currentUser.avatarUrl} alt={comment.authorName} className="w-full h-full object-cover" />
-                        ) : (
-                          comment.authorName ? comment.authorName[0].toUpperCase() : 'U'
-                        )}
-                      </div>
+                      />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-white">{comment.authorName}</span>
+                          <span className="text-xs font-bold text-white">{commentAuthorName}</span>
                           <span className="text-[10px] text-discordMuted">
                             {new Date(comment.createdAt).toLocaleTimeString([], {
                               hour: '2-digit',
@@ -947,7 +961,8 @@ export const InlineBlockEditor: React.FC<InlineBlockEditorProps> = ({
                       </button>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 

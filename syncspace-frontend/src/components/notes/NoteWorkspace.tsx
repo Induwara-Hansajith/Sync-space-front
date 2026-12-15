@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Note, Role, User, NoteCollaborator, ContentBlock } from '../../types';
+import { Note, PublicUserProfile, Role, User, NoteCollaborator, ContentBlock } from '../../types';
 import { InlineBlockEditor } from './InlineBlockEditor';
 import { RoleManagerModal } from './RoleManagerModal';
 import {
@@ -35,6 +35,8 @@ interface NoteWorkspaceProps {
   activeNote: Note | null;
   currentUser: User;
   simulatedRole: Role | null;
+  userProfilesById?: Record<string, PublicUserProfile>;
+  userProfilesByEmail?: Record<string, PublicUserProfile>;
   onCreateNote: () => void;
   onUpdateNote: (updatedNote: Note) => void;
   isRoleModalOpen: boolean;
@@ -45,6 +47,8 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
   activeNote,
   currentUser,
   simulatedRole,
+  userProfilesById = {},
+  userProfilesByEmail = {},
   onCreateNote,
   onUpdateNote,
   isRoleModalOpen,
@@ -123,6 +127,7 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
       authorId: currentUser.id,
       authorName: currentUser.displayName,
       authorAvatarColor: currentUser.avatarColor,
+      authorAvatarUrl: currentUser.avatarUrl,
       content: commentText,
       createdAt: new Date().toISOString(),
     };
@@ -263,6 +268,7 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
           comments={activeNote.comments || []}
           effectiveRole={effectiveRole}
           currentUser={currentUser}
+          userProfilesById={userProfilesById}
           onUpdateBlocks={handleBlocksUpdate}
           onAddComment={handleAddComment}
           onDeleteComment={handleDeleteComment}
@@ -362,6 +368,9 @@ export const NoteWorkspace: React.FC<NoteWorkspaceProps> = ({
         isOpen={isRoleModalOpen}
         onClose={onRoleModalClose}
         collaborators={activeNote.collaborators}
+        currentUser={currentUser}
+        userProfilesById={userProfilesById}
+        userProfilesByEmail={userProfilesByEmail}
         onUpdateCollaborators={handleCollaboratorsUpdate}
       />
     </div>

@@ -15,8 +15,8 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { User, Note, Role, Server, Channel, ContentBlock, AiMessage, OnlineMember, ChatMessage, ChatNotificationItem } from './types';
-import { authApi, notesApi, onBackendStatusChange, workspacesApi } from './services/api';
+import { User, PublicUserProfile, Note, Role, Server, Channel, ContentBlock, AiMessage, OnlineMember, ChatMessage, ChatNotificationItem } from './types';
+import { authApi, notesApi, onBackendStatusChange, resolveMediaUrl, workspacesApi } from './services/api';
 import { webSocketService, ConnectionStatus } from './services/websocket';
 import { AuthScreen } from './components/auth/AuthScreen';
 import { ProfileModal } from './components/profile/ProfileModal';
@@ -24,6 +24,7 @@ import { AiSidebar } from './components/ai/AiSidebar';
 import { NoteWorkspace } from './components/notes/NoteWorkspace';
 import { TeamChatPanel } from './components/chat/TeamChatPanel';
 import { CustomDropdown, DropdownOption } from './components/ui/CustomDropdown';
+import { UserAvatar } from './components/ui/UserAvatar';
 import {
   ChannelSidebar,
   ServerRail,
@@ -179,6 +180,8 @@ export const App: React.FC = () => {
   const [unreadByRoom, setUnreadByRoom] = useState<Record<string, number>>({});
   const [chatNotifications, setChatNotifications] = useState<ChatNotificationItem[]>([]);
   const [activeChatPopup, setActiveChatPopup] = useState<ChatNotificationItem | null>(null);
+  const [userProfilesById, setUserProfilesById] = useState<Record<string, PublicUserProfile>>({});
+  const [userProfilesByEmail, setUserProfilesByEmail] = useState<Record<string, PublicUserProfile>>({});
   const [desktopPermission, setDesktopPermission] = useState<NotificationPermission | 'unsupported'>(() =>
     typeof window !== 'undefined' && 'Notification' in window ? window.Notification.permission : 'unsupported'
   );
@@ -196,6 +199,47 @@ export const App: React.FC = () => {
   const seenChatMessageIds = useRef(new Set<string>());
   const requestedStageRef = useRef<'NOTE' | 'CHAT' | null>(null);
   const pendingNotificationJumpRef = useRef<{ workspaceId: string; channelId: string; roomId: string } | null>(null);
+  const fetchedUserIdsRef = useRef(new Set<string>());
+  const fetchedEmailsRef = useRef(new Set<string>());
+
+  const ensureUserProfiles = useCallback((input: { userIds?: string[]; emails?: string[] }) => {
+    const newIds = (input.userIds || [])
+      .map((id) => id.trim())
+      .filter((id) => /^\d+$/.test(id) && !fetchedUserIdsRef.current.has(id));
+    const newEmails = (input.emails || [])
+      .map((email) => email.trim().toLowerCase())
+      .filter((email) => email.includes('@') && !fetchedEmailsRef.current.has(email));
+
+    if (newIds.length === 0 && newEmails.length === 0) return;
+    newIds.forEach((id) => fetchedUserIdsRef.current.add(id));
+    newEmails.forEach((email) => fetchedEmailsRef.current.add(email));
+
+    void authApi.lookupUsers({ userIds: newIds, emails: newEmails })
+      .then((profiles) => {
+        if (profiles.length === 0) return;
+        setUserProfilesById((current) => {
+          const next = { ...current };
+          profiles.forEach((profile) => {
+            next[profile.id] = profile;
+            fetchedUserIdsRef.current.add(profile.id);
+          });
+          return next;
+        });
+        setUserProfilesByEmail((current) => {
+          const next = { ...current };
+          profiles.forEach((profile) => {
+            const normalized = profile.email.toLowerCase();
+            next[normalized] = profile;
+            fetchedEmailsRef.current.add(normalized);
+          });
+          return next;
+        });
+      })
+      .catch(() => {
+        newIds.forEach((id) => fetchedUserIdsRef.current.delete(id));
+        newEmails.forEach((email) => fetchedEmailsRef.current.delete(email));
+      });
+  }, []);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -278,8 +322,33 @@ export const App: React.FC = () => {
     return webSocketService.subscribePresence(activeWorkspaceId, (members) => {
       setOnlineMembers(members);
       setPresenceLoaded(true);
+      setUserProfilesById((current) => {
+        let changed = false;
+        const next = { ...current };
+        members.forEach((member) => {
+          const existing = next[member.userId];
+          const resolvedAvatar = resolveMediaUrl(member.avatarUrl) ?? null;
+          if (existing) {
+            if (
+              existing.displayName !== member.displayName
+              || existing.avatarColor !== (member.avatarColor || existing.avatarColor)
+              || existing.avatarUrl !== resolvedAvatar
+            ) {
+              next[member.userId] = {
+                ...existing,
+                displayName: member.displayName,
+                avatarColor: member.avatarColor || existing.avatarColor,
+                avatarUrl: resolvedAvatar,
+              };
+              changed = true;
+            }
+          }
+        });
+        return changed ? next : current;
+      });
+      ensureUserProfiles({ userIds: members.map((member) => member.userId) });
     });
-  }, [activeWorkspaceId, currentUser?.id]);
+  }, [activeWorkspaceId, currentUser?.id, ensureUserProfiles]);
 
   useEffect(() => {
     if (wsStatus !== 'CONNECTED') setPresenceLoaded(false);
@@ -550,13 +619,18 @@ export const App: React.FC = () => {
       channelId: channel.id,
       channelName: channel.name,
       roomId,
+      senderId: msg.senderId,
       senderName: msg.senderName,
       senderAvatarColor: msg.senderAvatarColor || '#5865F2',
+      senderAvatarUrl: resolveMediaUrl(msg.senderAvatarUrl),
       content: msg.content,
       timestamp: msg.timestamp,
       read: isViewingThisChat,
       isBot: msg.isBot,
     };
+    if (!msg.isBot) {
+      ensureUserProfiles({ userIds: [msg.senderId] });
+    }
 
     setChatNotifications((current) => [item, ...current].slice(0, 30));
 
@@ -589,7 +663,7 @@ export const App: React.FC = () => {
       try {
         const desktopNotice = new window.Notification(`${msg.senderName} in #${channel.name}`, {
           body: msg.content,
-          icon: '/logo.jpg',
+          icon: resolveMediaUrl(msg.senderAvatarUrl) || userProfilesById[msg.senderId]?.avatarUrl || '/logo.jpg',
           tag: roomId,
         });
         desktopNotice.onclick = () => {
@@ -624,6 +698,17 @@ export const App: React.FC = () => {
     const note = notes.find((item) => item.id === activeChannel.noteId);
     if (note) setActiveNote((current) => current === note ? current : note);
   }, [activeChannel?.id, activeChannel?.noteId, notes]);
+
+  useEffect(() => {
+    if (!currentUser || !activeNote) return;
+    const collabIds = (activeNote.collaborators || []).map((c) => c.userId);
+    const collabEmails = (activeNote.collaborators || []).map((c) => c.userEmail);
+    const commentAuthorIds = (activeNote.comments || []).map((c) => c.authorId);
+    ensureUserProfiles({
+      userIds: [...collabIds, ...commentAuthorIds],
+      emails: collabEmails,
+    });
+  }, [activeNote, currentUser, ensureUserProfiles]);
 
   useEffect(() => {
     const noteId = activeNote?.id;
@@ -750,6 +835,10 @@ export const App: React.FC = () => {
       setUnreadByRoom({});
       setChatNotifications([]);
       setActiveChatPopup(null);
+      setUserProfilesById({});
+      setUserProfilesByEmail({});
+      fetchedUserIdsRef.current.clear();
+      fetchedEmailsRef.current.clear();
       seenChatMessageIds.current.clear();
       setActiveWorkspaceId('');
       setActiveChannelId('');
@@ -766,6 +855,7 @@ export const App: React.FC = () => {
     try {
       const savedUser = await authApi.updateProfile(updatedUser);
       setCurrentUser(savedUser);
+      webSocketService.refreshIdentity();
       showToast('Profile saved.');
     } catch {
       showToast('Profile changes were not saved. Check the API Gateway connection.');
@@ -970,6 +1060,7 @@ export const App: React.FC = () => {
       senderName: currentUser.displayName,
       senderRole: effectiveRole,
       senderAvatarColor: currentUser.avatarColor,
+      senderAvatarUrl: currentUser.avatarUrl,
       content,
     });
     showToast(sent ? 'AI response sent to the active channel.' : 'Chat is disconnected. The response was not sent.');
@@ -1063,6 +1154,7 @@ export const App: React.FC = () => {
               notes={notes}
               user={currentUser}
               onlineMembers={onlineMembers}
+              userProfilesById={userProfilesById}
               isPresenceReady={presenceLoaded}
               isLoading={isNotesLoading || isChannelsLoading}
               unreadByRoom={unreadByRoom}
@@ -1149,11 +1241,25 @@ export const App: React.FC = () => {
             {activeNote && activeChannel && activeChannel.type !== 'TEXT' && (
               <>
                 <div className="hidden items-center -space-x-2 lg:flex" aria-label="Note collaborators">
-                  {activeNote.collaborators.slice(0, 3).map((collaborator) => (
-                    <span key={collaborator.userId} title={collaborator.displayName} className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-discordOled bg-indigo-400/25 text-[9px] font-semibold text-indigo-100">
-                      {collaborator.displayName.slice(0, 1).toUpperCase()}
-                    </span>
-                  ))}
+                  {activeNote.collaborators.slice(0, 3).map((collaborator) => {
+                    const isSelf = collaborator.userId === currentUser.id
+                      || collaborator.userEmail.toLowerCase() === currentUser.email.toLowerCase();
+                    const collabProfile = userProfilesById[collaborator.userId]
+                      || userProfilesByEmail[collaborator.userEmail.toLowerCase()];
+                    const collabAvatarSrc = isSelf ? currentUser.avatarUrl : collabProfile?.avatarUrl;
+                    const collabAvatarColor = isSelf ? currentUser.avatarColor : collabProfile?.avatarColor;
+                    const collabName = isSelf ? currentUser.displayName : (collabProfile?.displayName || collaborator.displayName);
+                    return (
+                      <UserAvatar
+                        key={collaborator.userId}
+                        src={collabAvatarSrc}
+                        name={collabName}
+                        color={collabAvatarColor}
+                        alt={collabName}
+                        className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border-2 border-discordOled text-[9px] font-semibold text-white"
+                      />
+                    );
+                  })}
                 </div>
                 <CustomDropdown
                   value={noteRoleValue}
@@ -1182,12 +1288,21 @@ export const App: React.FC = () => {
 
         <section className="min-h-0 min-w-0 overflow-hidden">
           {isChatStage && activeChannel ? (
-            <TeamChatPanel currentUser={currentUser} channelId={chatRoomId} channelName={activeChannel.name} onNotify={showToast} />
+            <TeamChatPanel
+              currentUser={currentUser}
+              channelId={chatRoomId}
+              channelName={activeChannel.name}
+              userProfilesById={userProfilesById}
+              onEnsureUsers={ensureUserProfiles}
+              onNotify={showToast}
+            />
           ) : activeNote ? (
             <NoteWorkspace
               activeNote={activeNote}
               currentUser={currentUser}
               simulatedRole={simulatedRole}
+              userProfilesById={userProfilesById}
+              userProfilesByEmail={userProfilesByEmail}
               onCreateNote={() => void handleCreateNote()}
               onUpdateNote={handleUpdateNote}
               isRoleModalOpen={isRoleModalOpen}
@@ -1310,12 +1425,20 @@ export const App: React.FC = () => {
             onClick={() => openChatFromNotification(activeChatPopup)}
             className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
           >
-            <span
-              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white shadow"
-              style={{ backgroundColor: activeChatPopup.senderAvatarColor || '#5865F2' }}
-            >
-              {activeChatPopup.senderName ? activeChatPopup.senderName.slice(0, 1).toUpperCase() : 'U'}
-            </span>
+            <UserAvatar
+              src={
+                activeChatPopup.senderId && userProfilesById[activeChatPopup.senderId] !== undefined
+                  ? userProfilesById[activeChatPopup.senderId].avatarUrl
+                  : activeChatPopup.senderAvatarUrl
+              }
+              name={activeChatPopup.senderName}
+              color={
+                (activeChatPopup.senderId ? userProfilesById[activeChatPopup.senderId]?.avatarColor : undefined)
+                || activeChatPopup.senderAvatarColor
+                || '#5865F2'
+              }
+              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold text-white shadow"
+            />
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5">
                 <span className="truncate font-bold text-white">{activeChatPopup.senderName}</span>

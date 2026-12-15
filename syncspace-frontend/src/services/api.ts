@@ -6,6 +6,7 @@ import {
   NoteCollaborator,
   ChatMessage,
   User,
+  PublicUserProfile,
   Server,
   Channel,
   WorkspaceInvite,
@@ -13,6 +14,15 @@ import {
 
 const GATEWAY_URL = import.meta.env.VITE_API_GATEWAY_URL || '';
 const MOCK_MODE = import.meta.env.VITE_ENABLE_MOCK_MODE === 'true';
+
+export const resolveMediaUrl = (url?: string | null): string | undefined => {
+  if (!url || !url.trim()) return undefined;
+  const trimmed = url.trim();
+  if (trimmed.startsWith('/api/') && GATEWAY_URL) {
+    return `${GATEWAY_URL.replace(/\/$/, '')}${trimmed}`;
+  }
+  return trimmed;
+};
 
 export const apiClient = axios.create({
   baseURL: GATEWAY_URL,
@@ -107,6 +117,20 @@ export const authApi = {
 
   async logout(): Promise<void> {
     await apiClient.post('/api/auth/logout');
+  },
+
+  async lookupUsers(input: { userIds?: string[]; emails?: string[] }): Promise<PublicUserProfile[]> {
+    const userIds = [...new Set((input.userIds || []).map((id) => id.trim()).filter(Boolean))];
+    const emails = [...new Set((input.emails || []).map((email) => email.trim().toLowerCase()).filter(Boolean))];
+    if (userIds.length === 0 && emails.length === 0) return [];
+    const response = await apiClient.post<PublicUserProfile[]>('/api/auth/users/lookup', {
+      userIds,
+      emails,
+    });
+    return response.data.map((profile) => ({
+      ...profile,
+      avatarUrl: resolveMediaUrl(profile.avatarUrl) ?? null,
+    }));
   },
 };
 
@@ -672,6 +696,7 @@ interface ChatHistoryRecord {
   senderName?: string | null;
   senderRole?: ChatMessage['senderRole'] | null;
   senderAvatarColor?: string | null;
+  senderAvatarUrl?: string | null;
   content: string;
   timestamp: string;
 }
@@ -688,6 +713,7 @@ export const chatApi = {
         senderName: message.senderName || (message.senderId === 'AI_BOT' ? 'SyncSpace AI' : message.senderId),
         senderRole: message.senderRole || (message.senderId === 'AI_BOT' ? 'ADMIN' : 'VIEWER'),
         senderAvatarColor: message.senderAvatarColor || '#5865F2',
+        senderAvatarUrl: resolveMediaUrl(message.senderAvatarUrl),
         content: message.content,
         timestamp: message.timestamp,
         isBot: message.senderId === 'AI_BOT',

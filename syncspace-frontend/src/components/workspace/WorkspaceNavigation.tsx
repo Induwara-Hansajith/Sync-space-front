@@ -13,7 +13,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { Channel, ChatNotificationItem, Note, OnlineMember, Server, User, WorkspaceInvite } from '../../types';
+import { Channel, ChatNotificationItem, Note, OnlineMember, PublicUserProfile, Server, User, WorkspaceInvite } from '../../types';
+import { UserAvatar } from '../ui/UserAvatar';
 
 interface ServerRailProps {
   servers: Server[];
@@ -85,6 +86,7 @@ interface ChannelSidebarProps {
   notes: Note[];
   user: User;
   onlineMembers: OnlineMember[];
+  userProfilesById?: Record<string, PublicUserProfile>;
   isPresenceReady: boolean;
   isLoading: boolean;
   unreadByRoom?: Record<string, number>;
@@ -115,6 +117,7 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
   notes,
   user,
   onlineMembers,
+  userProfilesById = {},
   isPresenceReady,
   isLoading,
   unreadByRoom,
@@ -325,13 +328,33 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
           <span>{onlineMembers.length}</span>
         </div>
         {onlineMembers.length > 0 ? (
-          <ul className="max-h-28 space-y-1 overflow-y-auto">
-            {onlineMembers.map((member) => (
-              <li key={member.userId} className="flex min-w-0 items-center gap-2 text-xs text-slate-200" title={member.displayName}>
-                <span className="h-2 w-2 shrink-0 rounded-full bg-discordBlurple ring-2 ring-discordBlurple/15" />
-                <span className="truncate">{member.displayName}</span>
-              </li>
-            ))}
+          <ul className="max-h-32 space-y-1.5 overflow-y-auto">
+            {onlineMembers.map((member) => {
+              const isSelf = member.userId === user.id;
+              const profile = userProfilesById[member.userId];
+              const avatarSrc = isSelf
+                ? user.avatarUrl
+                : member.avatarUrl !== undefined
+                  ? member.avatarUrl
+                  : profile?.avatarUrl;
+              const avatarColor = isSelf
+                ? user.avatarColor
+                : member.avatarColor || profile?.avatarColor || '#5865F2';
+              const displayName = isSelf ? user.displayName : (profile?.displayName || member.displayName);
+              return (
+                <li key={member.userId} className="flex min-w-0 items-center gap-2 text-xs text-slate-200" title={displayName}>
+                  <UserAvatar
+                    src={avatarSrc}
+                    name={displayName}
+                    color={avatarColor}
+                    className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white shadow"
+                  >
+                    <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-discordDark bg-discordGreen" />
+                  </UserAvatar>
+                  <span className="truncate">{displayName}</span>
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p className="text-[11px] text-slate-600" role="status">
@@ -401,12 +424,20 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
                           : 'border-discordBlurple/30 bg-discordBlurple/10 text-slate-100 hover:bg-discordBlurple/15'
                       }`}
                     >
-                      <span
-                        className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                        style={{ backgroundColor: item.senderAvatarColor || '#5865F2' }}
-                      >
-                        {item.senderName ? item.senderName.slice(0, 1).toUpperCase() : 'U'}
-                      </span>
+                      <UserAvatar
+                        src={
+                          item.senderId && userProfilesById[item.senderId] !== undefined
+                            ? userProfilesById[item.senderId].avatarUrl
+                            : item.senderAvatarUrl
+                        }
+                        name={item.senderName}
+                        color={
+                          (item.senderId ? userProfilesById[item.senderId]?.avatarColor : undefined)
+                          || item.senderAvatarColor
+                          || '#5865F2'
+                        }
+                        className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white overflow-hidden"
+                      />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center justify-between gap-1 text-[11px]">
                           <span className="truncate font-semibold text-slate-100">{item.senderName}</span>

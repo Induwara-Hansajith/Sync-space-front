@@ -14,6 +14,17 @@ export interface User {
   bio?: string;
 }
 
+export interface PublicUserProfile {
+  id: string;
+  email: string;
+  displayName: string;
+  role: Role;
+  status: UserStatus;
+  avatarColor: string;
+  avatarUrl?: string | null;
+  bio?: string | null;
+}
+
 export type BlockType = 'HEADING' | 'PARAGRAPH' | 'CHECKLIST' | 'CODE' | 'IMAGE' | 'DOCUMENT';
 
 export interface BlockMetadata {
@@ -41,6 +52,7 @@ export interface Comment {
   authorId: string;
   authorName: string;
   authorAvatarColor: string;
+  authorAvatarUrl?: string | null;
   content: string;
   createdAt: string;
 }
@@ -111,6 +123,7 @@ export interface ChatMessage {
   senderName: string;
   senderRole: Role;
   senderAvatarColor: string;
+  senderAvatarUrl?: string | null;
   content: string;
   timestamp: string;
   isBot?: boolean;
@@ -121,6 +134,7 @@ export interface OnlineMember {
   userId: string;
   displayName: string;
   avatarColor: string | null;
+  avatarUrl?: string | null;
 }
 
 export interface TypingEvent {
@@ -136,8 +150,10 @@ export interface ChatNotificationItem {
   channelId: string;
   channelName: string;
   roomId: string;
+  senderId?: string;
   senderName: string;
   senderAvatarColor: string;
+  senderAvatarUrl?: string | null;
   content: string;
   timestamp: string;
   read: boolean;

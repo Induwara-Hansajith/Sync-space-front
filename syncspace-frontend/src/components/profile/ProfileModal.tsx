@@ -326,7 +326,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
               <div className="relative flex-1">
                 <Link2 className="w-3 h-3 text-discordMuted absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
-                  type="url"
+                  type="text"
                   placeholder="Or paste DP image URL..."
                   value={avatarUrl}
                   onChange={(e) => setAvatarUrl(e.target.value)}
@@ -409,7 +409,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ user, isOpen, onClos
               <div className="relative flex-1">
                 <Link2 className="w-3 h-3 text-discordMuted absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
-                  type="url"
+                  type="text"
                   placeholder="Or paste banner image URL..."
                   value={bannerUrl}
                   onChange={(e) => setBannerUrl(e.target.value)}

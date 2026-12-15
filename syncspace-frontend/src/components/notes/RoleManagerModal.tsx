@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { NoteCollaborator, Role, ROLE_DEFINITIONS } from '../../types';
+import { NoteCollaborator, PublicUserProfile, Role, ROLE_DEFINITIONS, User } from '../../types';
 import { X, Shield, UserPlus, Trash2, Check, Users } from 'lucide-react';
 import { CustomDropdown, DropdownOption } from '../ui/CustomDropdown';
+import { UserAvatar } from '../ui/UserAvatar';
 
 const ROLE_OPTIONS: DropdownOption<Role>[] = [
   { value: 'ADMIN', label: 'ADMIN — Full management & delete' },
@@ -20,6 +21,9 @@ interface RoleManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
   collaborators: NoteCollaborator[];
+  currentUser?: User;
+  userProfilesById?: Record<string, PublicUserProfile>;
+  userProfilesByEmail?: Record<string, PublicUserProfile>;
   onUpdateCollaborators: (updated: NoteCollaborator[]) => void;
 }
 
@@ -27,6 +31,9 @@ export const RoleManagerModal: React.FC<RoleManagerModalProps> = ({
   isOpen,
   onClose,
   collaborators,
+  currentUser,
+  userProfilesById = {},
+  userProfilesByEmail = {},
   onUpdateCollaborators,
 }) => {
   const [items, setItems] = useState<NoteCollaborator[]>(collaborators);
@@ -155,18 +162,30 @@ export const RoleManagerModal: React.FC<RoleManagerModalProps> = ({
             <div className="space-y-2">
               {items.map((collab) => {
                 const roleDef = ROLE_DEFINITIONS[collab.role];
+                const isSelf = currentUser && (
+                  collab.userId === currentUser.id
+                  || collab.userEmail.toLowerCase() === currentUser.email.toLowerCase()
+                );
+                const profile = userProfilesById[collab.userId]
+                  || userProfilesByEmail[collab.userEmail.toLowerCase()];
+                const avatarSrc = isSelf ? currentUser.avatarUrl : profile?.avatarUrl;
+                const avatarColor = isSelf ? currentUser.avatarColor : profile?.avatarColor;
+                const displayName = isSelf ? currentUser.displayName : (profile?.displayName || collab.displayName);
                 return (
                   <div
                     key={collab.userId}
                     className="flex items-center justify-between p-2.5 rounded bg-discordDark border border-discordHairline"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-7 h-7 rounded-full bg-discordBlurple/30 text-discordBlurple flex items-center justify-center font-bold text-xs shrink-0">
-                        {collab.displayName[0].toUpperCase()}
-                      </div>
+                      <UserAvatar
+                        src={avatarSrc}
+                        name={displayName}
+                        color={avatarColor}
+                        className="w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs text-white shrink-0 overflow-hidden shadow"
+                      />
                       <div className="min-w-0">
                         <div className="text-xs font-semibold text-white truncate">
-                          {collab.displayName}
+                          {displayName}
                         </div>
                         <div className="text-[10px] text-discordMuted truncate">
                           {collab.userEmail}

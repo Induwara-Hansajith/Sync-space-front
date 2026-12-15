@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { User, ChatMessage, TypingEvent } from '../../types';
+import { User, ChatMessage, PublicUserProfile, TypingEvent } from '../../types';
 import { webSocketService, ConnectionStatus } from '../../services/websocket';
 import { chatApi } from '../../services/api';
+import { UserAvatar } from '../ui/UserAvatar';
 import {
   Hash,
   Send,
@@ -15,10 +16,19 @@ interface TeamChatPanelProps {
   currentUser: User;
   channelId: string;
   channelName: string;
+  userProfilesById?: Record<string, PublicUserProfile>;
+  onEnsureUsers?: (input: { userIds?: string[]; emails?: string[] }) => void;
   onNotify: (message: string) => void;
 }
 
-export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser, channelId, channelName, onNotify }) => {
+export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({
+  currentUser,
+  channelId,
+  channelName,
+  userProfilesById = {},
+  onEnsureUsers,
+  onNotify,
+}) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState('');
   const [wsStatus, setWsStatus] = useState<ConnectionStatus>('DISCONNECTED');
@@ -136,10 +146,20 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser, chann
     };
   }, [channelId, currentUser.id]);
 
-  // Scroll to bottom on new message
+  // Scroll to bottom on new message and ensure sender profiles are loaded
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    if (onEnsureUsers && messages.length > 0) {
+      const senderIds = [...new Set(
+        messages
+          .filter((m) => !m.isBot && !m.senderId.toLowerCase().includes('bot') && m.senderId !== currentUser.id)
+          .map((m) => m.senderId)
+      )];
+      if (senderIds.length > 0) {
+        onEnsureUsers({ userIds: senderIds });
+      }
+    }
+  }, [messages, currentUser.id, onEnsureUsers]);
 
   // Send message
   const handleSendMessage = (e: React.FormEvent) => {
@@ -160,6 +180,7 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser, chann
       senderName: currentUser.displayName,
       senderRole: currentUser.role,
       senderAvatarColor: currentUser.avatarColor,
+      senderAvatarUrl: currentUser.avatarUrl,
       content,
     });
     if (sent) {
@@ -303,6 +324,19 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser, chann
           }
 
           // Regular User Chat Message
+          const senderProfile = userProfilesById[msg.senderId];
+          const senderAvatarSrc = isCurrentUser
+            ? currentUser.avatarUrl
+            : senderProfile !== undefined
+              ? senderProfile.avatarUrl
+              : msg.senderAvatarUrl;
+          const senderAvatarColor = isCurrentUser
+            ? currentUser.avatarColor
+            : senderProfile?.avatarColor || msg.senderAvatarColor || '#5865F2';
+          const senderDisplayName = isCurrentUser
+            ? currentUser.displayName
+            : senderProfile?.displayName || msg.senderName;
+
           return (
             <div
               key={msg.id || index}
@@ -310,21 +344,17 @@ export const TeamChatPanel: React.FC<TeamChatPanelProps> = ({ currentUser, chann
                 isCurrentUser ? 'opacity-100' : 'opacity-95'
               }`}
             >
-              <div
+              <UserAvatar
+                src={senderAvatarSrc}
+                name={senderDisplayName}
+                color={senderAvatarColor}
                 className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs text-white shrink-0 shadow mt-0.5 overflow-hidden"
-                style={{ backgroundColor: isCurrentUser && currentUser.avatarUrl ? undefined : (msg.senderAvatarColor || '#5865F2') }}
-              >
-                {isCurrentUser && currentUser.avatarUrl ? (
-                  <img src={currentUser.avatarUrl} alt={currentUser.displayName} className="w-full h-full object-cover" />
-                ) : (
-                  msg.senderName ? msg.senderName[0].toUpperCase() : 'U'
-                )}
-              </div>
+              />
 
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-white hover:underline cursor-pointer">
-                    {msg.senderName}
+                    {senderDisplayName}
                   </span>
                   <span className="text-[10px] font-mono px-1 rounded bg-discordDark text-discordMuted">
                     {msg.senderRole}
