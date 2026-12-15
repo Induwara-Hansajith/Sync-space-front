@@ -129,6 +129,21 @@ export interface TypingEvent {
   typing: boolean;
 }
 
+export interface ChatNotificationItem {
+  id: string;
+  workspaceId: string;
+  workspaceName: string;
+  channelId: string;
+  channelName: string;
+  roomId: string;
+  senderName: string;
+  senderAvatarColor: string;
+  content: string;
+  timestamp: string;
+  read: boolean;
+  isBot?: boolean;
+}
+
 export interface AiMessage {
   id: string;
   sender: 'USER' | 'AI';

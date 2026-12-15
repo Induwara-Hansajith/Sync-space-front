@@ -13,8 +13,9 @@ import {
   Trash2,
   Wifi,
   WifiOff,
+  X,
 } from 'lucide-react';
-import { User, Note, Role, Server, Channel, ContentBlock, AiMessage, OnlineMember } from './types';
+import { User, Note, Role, Server, Channel, ContentBlock, AiMessage, OnlineMember, ChatMessage, ChatNotificationItem } from './types';
 import { authApi, notesApi, onBackendStatusChange, workspacesApi } from './services/api';
 import { webSocketService, ConnectionStatus } from './services/websocket';
 import { AuthScreen } from './components/auth/AuthScreen';
@@ -39,6 +40,34 @@ const ROLE_OPTIONS: DropdownOption<'ACTUAL' | Role>[] = [
 
 const ACTIVE_CHANNEL_STORAGE_KEY = 'syncspace_active_channel_v1';
 const ACTIVE_WORKSPACE_STORAGE_KEY = 'syncspace_active_workspace_v1';
+const DEFAULT_DOCUMENT_TITLE = 'Sync-Space | Collaborative Discord-Inspired Workspace';
+
+const playNotificationChime = () => {
+  try {
+    const AudioCtx = window.AudioContext
+      || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(587.33, now);
+    osc.frequency.setValueAtTime(880, now + 0.08);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.08, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.23);
+    osc.onended = () => {
+      void ctx.close().catch(() => {});
+    };
+  } catch {
+    // Ignore autoplay restriction errors before user gesture
+  }
+};
 
 const getInitialChannel = () => {
   try {
@@ -146,6 +175,13 @@ export const App: React.FC = () => {
   const [isBackendLive, setIsBackendLive] = useState<boolean | null>(null);
   const [wsStatus, setWsStatus] = useState<ConnectionStatus>('DISCONNECTED');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [channelsByWorkspace, setChannelsByWorkspace] = useState<Record<string, Channel[]>>({});
+  const [unreadByRoom, setUnreadByRoom] = useState<Record<string, number>>({});
+  const [chatNotifications, setChatNotifications] = useState<ChatNotificationItem[]>([]);
+  const [activeChatPopup, setActiveChatPopup] = useState<ChatNotificationItem | null>(null);
+  const [desktopPermission, setDesktopPermission] = useState<NotificationPermission | 'unsupported'>(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? window.Notification.permission : 'unsupported'
+  );
   const isMockMode = import.meta.env.VITE_ENABLE_MOCK_MODE === 'true';
   const noteSaveQueues = useRef(new Map<string, Promise<void>>());
   const noteSaveTimers = useRef(new Map<string, number>());
@@ -156,6 +192,10 @@ export const App: React.FC = () => {
   const conflictedNoteIds = useRef(new Set<string>());
   const noteSyncErrorNotified = useRef(false);
   const toastTimer = useRef<number | null>(null);
+  const chatPopupTimer = useRef<number | null>(null);
+  const seenChatMessageIds = useRef(new Set<string>());
+  const requestedStageRef = useRef<'NOTE' | 'CHAT' | null>(null);
+  const pendingNotificationJumpRef = useRef<{ workspaceId: string; channelId: string; roomId: string } | null>(null);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -287,6 +327,19 @@ export const App: React.FC = () => {
     workspacesApi.getChannels(activeWorkspaceId).then((loadedChannels) => {
       if (!active) return;
       setWorkspaceChannels(loadedChannels);
+      const pendingJump = pendingNotificationJumpRef.current;
+      if (pendingJump && pendingJump.workspaceId === activeWorkspaceId) {
+        const jumpTarget = loadedChannels.find(
+          (channel) => channel.id === pendingJump.channelId || channel.roomId === pendingJump.roomId
+        );
+        pendingNotificationJumpRef.current = null;
+        if (jumpTarget) {
+          requestedStageRef.current = 'CHAT';
+          setActiveChannelId(jumpTarget.id);
+          setActiveStage('CHAT');
+          return;
+        }
+      }
       const savedChannelId = getInitialChannel();
       const selected = loadedChannels.find((channel) => channel.id === savedChannelId)
         || loadedChannels.find((channel) => channel.type === 'TEXT')
@@ -309,8 +362,259 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (!activeChannel) return;
+    if (requestedStageRef.current) {
+      setActiveStage(requestedStageRef.current);
+      requestedStageRef.current = null;
+      return;
+    }
     setActiveStage(activeChannel.type === 'TEXT' ? 'CHAT' : 'NOTE');
   }, [activeChannel?.id, activeChannel?.type]);
+
+  useEffect(() => {
+    if (!activeWorkspaceId) return;
+    setChannelsByWorkspace((current) => ({
+      ...current,
+      [activeWorkspaceId]: workspaceChannels,
+    }));
+  }, [activeWorkspaceId, workspaceChannels]);
+
+  useEffect(() => {
+    if (!currentUser || workspaces.length === 0) {
+      setChannelsByWorkspace({});
+      return;
+    }
+    let active = true;
+    void Promise.allSettled(
+      workspaces.map(async (ws) => ({
+        workspaceId: ws.id,
+        channels: await workspacesApi.getChannels(ws.id),
+      }))
+    ).then((results) => {
+      if (!active) return;
+      setChannelsByWorkspace((current) => {
+        const next: Record<string, Channel[]> = {};
+        results.forEach((result, idx) => {
+          const wsId = workspaces[idx].id;
+          if (result.status === 'fulfilled') {
+            next[wsId] = result.value.channels;
+          } else if (current[wsId]) {
+            next[wsId] = current[wsId];
+          }
+        });
+        return next;
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.id, workspaces]);
+
+  const roomToChannelMap = useMemo(() => {
+    const map = new Map<string, Channel>();
+    Object.entries(channelsByWorkspace).forEach(([wsId, wsChannels]) => {
+      wsChannels.forEach((channel) => {
+        if (channel.roomId && channel.type !== 'SHARED_DOC') {
+          const resolvedName = channel.type === 'NOTE'
+            ? notes.find((item) => item.id === channel.noteId)?.title || channel.name
+            : channel.name;
+          map.set(channel.roomId, {
+            ...channel,
+            name: resolvedName,
+            serverId: channel.serverId || wsId,
+          });
+        }
+      });
+    });
+    return map;
+  }, [channelsByWorkspace, notes]);
+
+  const subscribedRoomKeys = useMemo(
+    () => [...roomToChannelMap.keys()].sort().join('|'),
+    [roomToChannelMap]
+  );
+
+  const unreadByWorkspace = useMemo<Record<string, number>>(() => {
+    const counts: Record<string, number> = {};
+    Object.entries(channelsByWorkspace).forEach(([wsId, wsChannels]) => {
+      const sum = wsChannels.reduce((acc, ch) => acc + (unreadByRoom[ch.roomId] || 0), 0);
+      if (sum > 0) counts[wsId] = sum;
+    });
+    return counts;
+  }, [channelsByWorkspace, unreadByRoom]);
+
+  const totalUnreadChatCount = useMemo(
+    () => Object.values(unreadByRoom).reduce((acc, count) => acc + count, 0),
+    [unreadByRoom]
+  );
+
+  useEffect(() => {
+    document.title = totalUnreadChatCount > 0
+      ? `(${totalUnreadChatCount}) ${DEFAULT_DOCUMENT_TITLE}`
+      : DEFAULT_DOCUMENT_TITLE;
+  }, [totalUnreadChatCount]);
+
+  useEffect(() => {
+    if (!isChatStage || !chatRoomId) return;
+    setUnreadByRoom((current) => {
+      if (!current[chatRoomId]) return current;
+      const next = { ...current };
+      delete next[chatRoomId];
+      return next;
+    });
+    setChatNotifications((current) =>
+      current.some((item) => item.roomId === chatRoomId && !item.read)
+        ? current.map((item) => (item.roomId === chatRoomId ? { ...item, read: true } : item))
+        : current
+    );
+  }, [isChatStage, chatRoomId]);
+
+  const openChatFromNotification = useCallback((item: ChatNotificationItem) => {
+    setActiveChatPopup((current) => (current?.id === item.id ? null : current));
+    setUnreadByRoom((current) => {
+      if (!current[item.roomId]) return current;
+      const next = { ...current };
+      delete next[item.roomId];
+      return next;
+    });
+    setChatNotifications((current) =>
+      current.map((entry) => (entry.roomId === item.roomId ? { ...entry, read: true } : entry))
+    );
+    setIsMobileNavOpen(false);
+
+    if (item.workspaceId !== activeWorkspaceId) {
+      pendingNotificationJumpRef.current = {
+        workspaceId: item.workspaceId,
+        channelId: item.channelId,
+        roomId: item.roomId,
+      };
+      setActiveWorkspaceId(item.workspaceId);
+      setWorkspaceChannels([]);
+      setActiveChannelId('');
+      return;
+    }
+
+    const target = channels.find(
+      (ch) => ch.type !== 'SHARED_DOC' && (ch.id === item.channelId || ch.roomId === item.roomId)
+    );
+    requestedStageRef.current = 'CHAT';
+    if (target) {
+      setActiveChannelId(target.id);
+      if (target.noteId) {
+        const matchedNote = notes.find((n) => n.id === target.noteId);
+        if (matchedNote) setActiveNote(matchedNote);
+      }
+    } else {
+      setActiveChannelId(item.channelId);
+    }
+    setActiveStage('CHAT');
+  }, [activeWorkspaceId, channels, notes]);
+
+  const requestDesktopNotificationPermission = useCallback(() => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    void window.Notification.requestPermission().then((permission) => {
+      setDesktopPermission(permission);
+      if (permission === 'granted') {
+        showToast('Browser chat notifications enabled.');
+      }
+    });
+  }, [showToast]);
+
+  const handleIncomingRoomMessageRef = useRef<(roomId: string, msg: ChatMessage) => void>(() => {});
+  handleIncomingRoomMessageRef.current = (roomId: string, msg: ChatMessage) => {
+    if (!currentUser || msg.senderId === currentUser.id) return;
+
+    const dedupeKey = `${roomId}:${msg.id}`;
+    if (seenChatMessageIds.current.has(dedupeKey)) return;
+    seenChatMessageIds.current.add(dedupeKey);
+    if (seenChatMessageIds.current.size > 500) {
+      const oldest = seenChatMessageIds.current.values().next().value;
+      if (oldest) seenChatMessageIds.current.delete(oldest);
+    }
+
+    const channel = roomToChannelMap.get(roomId);
+    if (!channel) return;
+
+    const workspaceName = workspaces.find((ws) => ws.id === channel.serverId)?.name || 'Workspace';
+    const isTabVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+    const isWindowFocused = isTabVisible && document.hasFocus();
+    const isViewingThisChat =
+      isTabVisible
+      && isChatStage
+      && chatRoomId === roomId
+      && activeWorkspace?.id === channel.serverId;
+
+    const item: ChatNotificationItem = {
+      id: dedupeKey,
+      workspaceId: channel.serverId,
+      workspaceName,
+      channelId: channel.id,
+      channelName: channel.name,
+      roomId,
+      senderName: msg.senderName,
+      senderAvatarColor: msg.senderAvatarColor || '#5865F2',
+      content: msg.content,
+      timestamp: msg.timestamp,
+      read: isViewingThisChat,
+      isBot: msg.isBot,
+    };
+
+    setChatNotifications((current) => [item, ...current].slice(0, 30));
+
+    if (!isViewingThisChat) {
+      setUnreadByRoom((current) => ({
+        ...current,
+        [roomId]: (current[roomId] || 0) + 1,
+      }));
+    }
+
+    if (currentUser.status === 'DND') return;
+
+    if (!isViewingThisChat) {
+      playNotificationChime();
+      setActiveChatPopup(item);
+      if (chatPopupTimer.current !== null) window.clearTimeout(chatPopupTimer.current);
+      chatPopupTimer.current = window.setTimeout(() => {
+        setActiveChatPopup((current) => (current?.id === item.id ? null : current));
+      }, 5000);
+    } else if (!isWindowFocused) {
+      playNotificationChime();
+    }
+
+    if (
+      (!isViewingThisChat || !isWindowFocused)
+      && typeof window !== 'undefined'
+      && 'Notification' in window
+      && window.Notification.permission === 'granted'
+    ) {
+      try {
+        const desktopNotice = new window.Notification(`${msg.senderName} in #${channel.name}`, {
+          body: msg.content,
+          icon: '/logo.jpg',
+          tag: roomId,
+        });
+        desktopNotice.onclick = () => {
+          window.focus();
+          openChatFromNotification(item);
+          desktopNotice.close();
+        };
+      } catch {
+        // Ignore environments where Notification constructor is restricted
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!currentUser || !subscribedRoomKeys) return;
+    const roomIds = subscribedRoomKeys.split('|').filter(Boolean);
+    const unsubscribers = roomIds.map((roomId) =>
+      webSocketService.subscribe(roomId, (msg) => {
+        handleIncomingRoomMessageRef.current(roomId, msg);
+      })
+    );
+    return () => {
+      unsubscribers.forEach((unsub) => unsub());
+    };
+  }, [currentUser?.id, subscribedRoomKeys]);
 
   useEffect(() => {
     if (!activeChannel || !activeChannel.noteId) {
@@ -420,6 +724,7 @@ export const App: React.FC = () => {
 
   useEffect(() => () => {
     if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+    if (chatPopupTimer.current !== null) window.clearTimeout(chatPopupTimer.current);
     noteSaveTimers.current.forEach((timer) => window.clearTimeout(timer));
   }, []);
 
@@ -441,6 +746,11 @@ export const App: React.FC = () => {
       setNotes([]);
       setWorkspaces([]);
       setWorkspaceChannels([]);
+      setChannelsByWorkspace({});
+      setUnreadByRoom({});
+      setChatNotifications([]);
+      setActiveChatPopup(null);
+      seenChatMessageIds.current.clear();
       setActiveWorkspaceId('');
       setActiveChannelId('');
       setActiveNote(null);
@@ -738,6 +1048,7 @@ export const App: React.FC = () => {
         <ServerRail
           servers={workspaces}
           activeServerId={activeWorkspace?.id || ''}
+          unreadByWorkspace={unreadByWorkspace}
           onSelect={handleSelectWorkspace}
           onOpenWorkspaceManager={() => setIsWorkspaceManagerOpen(true)}
         />
@@ -754,6 +1065,19 @@ export const App: React.FC = () => {
               onlineMembers={onlineMembers}
               isPresenceReady={presenceLoaded}
               isLoading={isNotesLoading || isChannelsLoading}
+              unreadByRoom={unreadByRoom}
+              notifications={chatNotifications}
+              desktopPermission={desktopPermission}
+              onRequestDesktopPermission={requestDesktopNotificationPermission}
+              onSelectNotification={openChatFromNotification}
+              onMarkAllNotificationsRead={() => {
+                setUnreadByRoom({});
+                setChatNotifications((current) => current.map((entry) => ({ ...entry, read: true })));
+              }}
+              onClearNotifications={() => {
+                setUnreadByRoom({});
+                setChatNotifications([]);
+              }}
               onSelectChannel={selectChannel}
               onDeleteNoteChannel={(channel) => void handleDeleteNoteChannel(channel)}
               deletingChannelId={deletingChannelId}
@@ -789,7 +1113,26 @@ export const App: React.FC = () => {
             {activeChannel && activeChannel.type !== 'TEXT' && (
               <div className="ml-1 flex items-center rounded-md border border-discordHairline bg-white/[0.025] p-0.5">
                 <button type="button" title="Open note" onClick={() => setActiveStage('NOTE')} className={`rounded px-2 py-1 text-[10px] ${activeStage === 'NOTE' ? 'bg-white/[0.08] text-white' : 'text-slate-500 hover:text-slate-300'}`}><BookOpen className="mr-1 inline h-3 w-3" /><span className="hidden sm:inline">Note</span></button>
-                <button type="button" title="Open channel chat" onClick={() => setActiveStage('CHAT')} className={`rounded px-2 py-1 text-[10px] ${activeStage === 'CHAT' ? 'bg-white/[0.08] text-white' : 'text-slate-500 hover:text-slate-300'}`}><MessageSquare className="mr-1 inline h-3 w-3" /><span className="hidden sm:inline">Chat</span></button>
+                <button
+                  type="button"
+                  title="Open channel chat"
+                  onClick={() => setActiveStage('CHAT')}
+                  className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] ${
+                    activeStage === 'CHAT'
+                      ? 'bg-white/[0.08] text-white'
+                      : (unreadByRoom[activeChannel.roomId] || 0) > 0
+                        ? 'font-semibold text-indigo-200 hover:text-white'
+                        : 'text-slate-500 hover:text-slate-300'
+                  }`}
+                >
+                  <MessageSquare className="inline h-3 w-3" />
+                  <span className="hidden sm:inline">Chat</span>
+                  {(unreadByRoom[activeChannel.roomId] || 0) > 0 && (
+                    <span className="rounded-full bg-discordBlurple px-1.5 py-0.5 text-[9px] font-bold leading-none text-white">
+                      {unreadByRoom[activeChannel.roomId] > 99 ? '99+' : unreadByRoom[activeChannel.roomId]}
+                    </span>
+                  )}
+                </button>
               </div>
             )}
           </div>
@@ -891,6 +1234,7 @@ export const App: React.FC = () => {
                 <ServerRail
                   servers={workspaces}
                   activeServerId={activeWorkspace.id}
+                  unreadByWorkspace={unreadByWorkspace}
                   onSelect={handleSelectWorkspace}
                   onOpenWorkspaceManager={() => {
                     setIsMobileNavOpen(false);
@@ -906,6 +1250,19 @@ export const App: React.FC = () => {
                   onlineMembers={onlineMembers}
                   isPresenceReady={presenceLoaded}
                   isLoading={isNotesLoading || isChannelsLoading}
+                  unreadByRoom={unreadByRoom}
+                  notifications={chatNotifications}
+                  desktopPermission={desktopPermission}
+                  onRequestDesktopPermission={requestDesktopNotificationPermission}
+                  onSelectNotification={openChatFromNotification}
+                  onMarkAllNotificationsRead={() => {
+                    setUnreadByRoom({});
+                    setChatNotifications((current) => current.map((entry) => ({ ...entry, read: true })));
+                  }}
+                  onClearNotifications={() => {
+                    setUnreadByRoom({});
+                    setChatNotifications([]);
+                  }}
                   onSelectChannel={selectChannel}
                   onDeleteNoteChannel={(channel) => void handleDeleteNoteChannel(channel)}
                   deletingChannelId={deletingChannelId}
@@ -939,6 +1296,49 @@ export const App: React.FC = () => {
               </>
             )}
           </div>
+        </div>
+      )}
+
+      {activeChatPopup && (
+        <div
+          role="alert"
+          aria-live="polite"
+          className="fixed right-4 top-14 z-[125] flex w-80 max-w-[calc(100vw-2rem)] items-start gap-2.5 rounded-xl border border-discordBlurple/40 bg-discordDark/95 p-3 text-xs text-slate-100 shadow-2xl backdrop-blur-xl animate-fadeIn"
+        >
+          <button
+            type="button"
+            onClick={() => openChatFromNotification(activeChatPopup)}
+            className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
+          >
+            <span
+              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white shadow"
+              style={{ backgroundColor: activeChatPopup.senderAvatarColor || '#5865F2' }}
+            >
+              {activeChatPopup.senderName ? activeChatPopup.senderName.slice(0, 1).toUpperCase() : 'U'}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-1.5">
+                <span className="truncate font-bold text-white">{activeChatPopup.senderName}</span>
+                <span className="truncate text-[10px] font-medium text-indigo-300">
+                  in #{activeChatPopup.channelName}
+                </span>
+              </span>
+              <span className="mt-0.5 line-clamp-2 block break-words text-[11px] text-slate-300">
+                {activeChatPopup.content}
+              </span>
+              <span className="mt-1 block text-[10px] font-medium text-indigo-400">
+                Click to open chat
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            aria-label="Dismiss chat notification"
+            onClick={() => setActiveChatPopup(null)}
+            className="shrink-0 rounded p-1 text-slate-500 transition hover:bg-white/10 hover:text-slate-200"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
 

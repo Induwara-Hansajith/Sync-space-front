@@ -228,28 +228,10 @@ class WebSocketService {
   }
 
   private activateForWorkspace(workspaceId: string) {
-    if (this.workspaceId === workspaceId) {
-      if (!this.client) this.initClient();
-      return;
-    }
-
     this.workspaceId = workspaceId;
-    const oldClient = this.client;
-    if (!oldClient) {
+    if (!this.client) {
       this.initClient();
-      return;
     }
-
-    this.client = null;
-    this.roomSubscriptions.clear();
-    this.typingSubscriptions.clear();
-    this.presenceSubscriptions.clear();
-    this.setStatus('CONNECTING');
-    void oldClient.deactivate().catch((error: unknown) => {
-      console.error('Failed to reconnect STOMP for workspace presence:', error);
-    }).finally(() => {
-      if (!this.client && this.workspaceId === workspaceId) this.initClient();
-    });
   }
 
   private dispatchMessage(room: string, message: ChatMessage) {

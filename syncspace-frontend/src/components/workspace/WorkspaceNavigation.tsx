@@ -13,26 +13,34 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { Channel, Note, OnlineMember, Server, User, WorkspaceInvite } from '../../types';
+import { Channel, ChatNotificationItem, Note, OnlineMember, Server, User, WorkspaceInvite } from '../../types';
 
 interface ServerRailProps {
   servers: Server[];
   activeServerId: string;
+  unreadByWorkspace?: Record<string, number>;
   onSelect: (server: Server) => void;
   onOpenWorkspaceManager: () => void;
 }
 
-export const ServerRail: React.FC<ServerRailProps> = ({ servers, activeServerId, onSelect, onOpenWorkspaceManager }) => (
+export const ServerRail: React.FC<ServerRailProps> = ({
+  servers,
+  activeServerId,
+  unreadByWorkspace,
+  onSelect,
+  onOpenWorkspaceManager,
+}) => (
   <nav aria-label="Workspaces" className="flex h-full w-[72px] shrink-0 flex-col items-center gap-3 border-r border-discordHairline bg-discordOled py-3">
     <div className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto">
       {servers.map((server) => {
         const selected = server.id === activeServerId;
+        const unread = unreadByWorkspace?.[server.id] || 0;
         return (
           <button
             key={server.id}
             type="button"
             onClick={() => onSelect(server)}
-            title={`${server.name} · ${server.memberCount} members`}
+            title={`${server.name} · ${server.memberCount} members${unread ? ` · ${unread} unread` : ''}`}
             aria-label={`Open ${server.name}`}
             aria-current={selected ? 'page' : undefined}
             className={`group relative flex h-12 w-12 shrink-0 items-center justify-center text-lg font-black text-white shadow-lg transition-all duration-150 hover:rounded-[14px] ${
@@ -41,8 +49,13 @@ export const ServerRail: React.FC<ServerRailProps> = ({ servers, activeServerId,
                 : 'rounded-[17px] bg-discordDark text-slate-300 hover:bg-discordMid'
             }`}
           >
-            <span className={`absolute -left-[13px] w-1 rounded-r-full transition-all ${selected ? 'h-7 bg-discordBlurple' : 'h-0 bg-discordMuted group-hover:h-4'}`} />
+            <span className={`absolute -left-[13px] w-1 rounded-r-full transition-all ${selected ? 'h-7 bg-discordBlurple' : unread > 0 ? 'h-2.5 bg-white' : 'h-0 bg-discordMuted group-hover:h-4'}`} />
             <span>{server.name.slice(0, 1).toUpperCase()}</span>
+            {unread > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-discordRed px-1 text-[9px] font-bold leading-none text-white ring-2 ring-discordOled">
+                {unread > 99 ? '99+' : unread}
+              </span>
+            )}
           </button>
         );
       })}
@@ -74,6 +87,13 @@ interface ChannelSidebarProps {
   onlineMembers: OnlineMember[];
   isPresenceReady: boolean;
   isLoading: boolean;
+  unreadByRoom?: Record<string, number>;
+  notifications?: ChatNotificationItem[];
+  desktopPermission?: NotificationPermission | 'unsupported';
+  onRequestDesktopPermission?: () => void;
+  onSelectNotification?: (item: ChatNotificationItem) => void;
+  onMarkAllNotificationsRead?: () => void;
+  onClearNotifications?: () => void;
   onSelectChannel: (channel: Channel) => void;
   onDeleteNoteChannel: (channel: Channel) => void;
   deletingChannelId: string | null;
@@ -97,6 +117,13 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
   onlineMembers,
   isPresenceReady,
   isLoading,
+  unreadByRoom,
+  notifications = [],
+  desktopPermission = 'unsupported',
+  onRequestDesktopPermission,
+  onSelectNotification,
+  onMarkAllNotificationsRead,
+  onClearNotifications,
   onSelectChannel,
   onDeleteNoteChannel,
   deletingChannelId,
@@ -107,6 +134,10 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
 }) => {
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
+  const unreadNotificationCount = useMemo(
+    () => notifications.filter((item) => !item.read).length,
+    [notifications]
+  );
   const channelsByType = useMemo(
     () => ({
       TEXT: channels.filter((channel) => channel.type === 'TEXT'),
@@ -129,6 +160,7 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
 
   const channelButton = (channel: Channel) => {
     const selected = channel.id === activeChannelId;
+    const unreadCount = channel.type !== 'SHARED_DOC' ? (unreadByRoom?.[channel.roomId] || 0) : 0;
     return (
       <div key={channel.id} className="group flex items-center gap-1">
         <button
@@ -136,12 +168,21 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
           onClick={() => onSelectChannel(channel)}
           title={channel.name}
           className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
-            selected ? 'bg-discordActive/55 text-discordText' : 'text-slate-400 hover:bg-discordHover/20 hover:text-slate-200'
+            selected
+              ? 'bg-discordActive/55 text-discordText'
+              : unreadCount > 0
+                ? 'font-semibold text-white hover:bg-discordHover/25'
+                : 'text-slate-400 hover:bg-discordHover/20 hover:text-slate-200'
           }`}
         >
-          {channel.type === 'TEXT' ? <Hash className={`h-4 w-4 shrink-0 ${selected ? 'text-indigo-300' : 'text-slate-500'}`} /> : <BookOpen className={`h-4 w-4 shrink-0 ${selected ? 'text-indigo-300' : 'text-slate-500'}`} />}
+          {channel.type === 'TEXT' ? <Hash className={`h-4 w-4 shrink-0 ${selected || unreadCount > 0 ? 'text-indigo-300' : 'text-slate-500'}`} /> : <BookOpen className={`h-4 w-4 shrink-0 ${selected || unreadCount > 0 ? 'text-indigo-300' : 'text-slate-500'}`} />}
           <span className="min-w-0 flex-1 truncate">{channel.name}</span>
-          {channel.type !== 'TEXT' && (
+          {unreadCount > 0 && (
+            <span className="shrink-0 rounded-full bg-discordBlurple px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
+          )}
+          {channel.type !== 'TEXT' && unreadCount === 0 && (
             <span className="hidden text-[10px] text-slate-600 group-hover:block">{notes.find((note) => note.id === channel.noteId)?.blocks.length}</span>
           )}
         </button>
@@ -301,12 +342,90 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
 
       <div className="relative shrink-0 border-t border-discordHairline p-2.5">
         {showNotifications && (
-          <div className="absolute bottom-full left-2 right-2 mb-2 rounded-xl border border-discordHairline bg-discordMid p-3 shadow-2xl">
-            <div className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-200">
-              Notifications
-              <button type="button" aria-label="Close notifications" onClick={() => setShowNotifications(false)}><X className="h-3.5 w-3.5 text-slate-500" /></button>
+          <div className="absolute bottom-full left-2 right-2 z-40 mb-2 rounded-xl border border-discordHairline bg-discordMid p-3 shadow-2xl">
+            <div className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold text-slate-200">
+              <span>Notifications</span>
+              <div className="flex items-center gap-2">
+                {unreadNotificationCount > 0 && onMarkAllNotificationsRead && (
+                  <button
+                    type="button"
+                    onClick={onMarkAllNotificationsRead}
+                    className="text-[10px] font-medium text-indigo-300 hover:text-indigo-200"
+                  >
+                    Mark read
+                  </button>
+                )}
+                {notifications.length > 0 && onClearNotifications && (
+                  <button
+                    type="button"
+                    onClick={onClearNotifications}
+                    className="text-[10px] font-medium text-slate-400 hover:text-slate-200"
+                  >
+                    Clear
+                  </button>
+                )}
+                <button type="button" aria-label="Close notifications" onClick={() => setShowNotifications(false)}>
+                  <X className="h-3.5 w-3.5 text-slate-500 hover:text-slate-200" />
+                </button>
+              </div>
             </div>
-            <p className="text-[11px] leading-relaxed text-slate-500">You’re all caught up. New workspace activity will appear here.</p>
+
+            {desktopPermission === 'default' && onRequestDesktopPermission && (
+              <button
+                type="button"
+                onClick={onRequestDesktopPermission}
+                className="mb-2 flex w-full items-center justify-between rounded-lg border border-indigo-400/25 bg-indigo-500/10 px-2.5 py-1.5 text-left text-[10px] font-medium text-indigo-200 transition hover:bg-indigo-500/20"
+              >
+                <span>Enable browser notifications</span>
+                <span className="font-semibold text-indigo-300">Allow</span>
+              </button>
+            )}
+
+            {notifications.length === 0 ? (
+              <p className="text-[11px] leading-relaxed text-slate-500">
+                You’re all caught up. New chat messages will appear here.
+              </p>
+            ) : (
+              <ul className="max-h-60 space-y-1.5 overflow-y-auto pr-0.5">
+                {notifications.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectNotification?.(item);
+                        setShowNotifications(false);
+                      }}
+                      className={`flex w-full items-start gap-2 rounded-lg border p-2 text-left transition ${
+                        item.read
+                          ? 'border-transparent bg-white/[0.02] text-slate-400 hover:bg-white/[0.05]'
+                          : 'border-discordBlurple/30 bg-discordBlurple/10 text-slate-100 hover:bg-discordBlurple/15'
+                      }`}
+                    >
+                      <span
+                        className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                        style={{ backgroundColor: item.senderAvatarColor || '#5865F2' }}
+                      >
+                        {item.senderName ? item.senderName.slice(0, 1).toUpperCase() : 'U'}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-1 text-[11px]">
+                          <span className="truncate font-semibold text-slate-100">{item.senderName}</span>
+                          <span className="shrink-0 text-[9px] text-slate-500">
+                            {new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </span>
+                        <span className="block truncate text-[10px] text-indigo-300">
+                          #{item.channelName}{item.workspaceId !== server.id ? ` · ${item.workspaceName}` : ''}
+                        </span>
+                        <span className="mt-0.5 line-clamp-2 block break-words text-[11px] text-slate-300">
+                          {item.content}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
         <div className="flex items-center gap-2 rounded-xl bg-white/[0.035] p-2">
@@ -318,8 +437,19 @@ export const ChannelSidebar: React.FC<ChannelSidebarProps> = ({
             <div className="truncate text-xs font-semibold text-slate-100">{user.displayName}</div>
             <div className="truncate text-[10px] capitalize text-slate-500">{user.role.toLowerCase()} · {user.status.toLowerCase()}</div>
           </div>
-          <button type="button" onClick={() => setShowNotifications((current) => !current)} aria-label="Notifications" title="Notifications" className="rounded-md p-1.5 text-slate-500 transition hover:bg-white/[0.08] hover:text-slate-200">
-            <Bell className="h-4 w-4" />
+          <button
+            type="button"
+            onClick={() => setShowNotifications((current) => !current)}
+            aria-label="Notifications"
+            title={unreadNotificationCount > 0 ? `${unreadNotificationCount} unread notifications` : 'Notifications'}
+            className="relative rounded-md p-1.5 text-slate-500 transition hover:bg-white/[0.08] hover:text-slate-200"
+          >
+            <Bell className={`h-4 w-4 ${unreadNotificationCount > 0 ? 'text-indigo-300' : ''}`} />
+            {unreadNotificationCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-discordRed px-1 text-[9px] font-bold leading-none text-white">
+                {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+              </span>
+            )}
           </button>
           <button type="button" onClick={onOpenProfile} aria-label="User settings" title="User settings" className="rounded-md p-1.5 text-slate-500 transition hover:bg-white/[0.08] hover:text-slate-200">
             <Settings className="h-4 w-4" />
