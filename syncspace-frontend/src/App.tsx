@@ -91,6 +91,36 @@ const makeResponseBlocks = (message: AiMessage): ContentBlock[] => {
   }];
 };
 
+const parseTimestampMicros = (ts: string): number | null => {
+  const match = ts.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2})?(?:\.(\d+))?$/);
+  if (!match) return null;
+  const baseMs = Date.parse(`${match[1]}${match[2] || ':00'}Z`);
+  if (Number.isNaN(baseMs)) return null;
+  const nanos = Number((match[3] || '').padEnd(9, '0').slice(0, 9));
+  return baseMs * 1000 + Math.round(nanos / 1000);
+};
+
+const isSameMicrosecondVersion = (a?: string, b?: string): boolean => {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const mA = parseTimestampMicros(a);
+  const mB = parseTimestampMicros(b);
+  return mA !== null && mB !== null && Math.abs(mA - mB) <= 1;
+};
+
+const serializeNoteSnapshot = (note: Note): string =>
+  JSON.stringify({
+    title: note.title.trim(),
+    category: note.category.trim(),
+    coverImage: note.coverImage || null,
+    blocks: note.blocks.map((block) => ({
+      type: block.type,
+      content: block.content,
+      metadata: block.metadata || {},
+    })),
+    commentCount: (note.comments || []).length,
+  });
+
 export const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
@@ -121,6 +151,8 @@ export const App: React.FC = () => {
   const noteSaveTimers = useRef(new Map<string, number>());
   const noteUpdateVersions = useRef(new Map<string, number>());
   const noteServerVersions = useRef(new Map<string, string>());
+  const latestNoteDrafts = useRef(new Map<string, Note>());
+  const lastSavedSnapshots = useRef(new Map<string, string>());
   const conflictedNoteIds = useRef(new Set<string>());
   const noteSyncErrorNotified = useRef(false);
   const toastTimer = useRef<number | null>(null);
@@ -219,7 +251,10 @@ export const App: React.FC = () => {
     setIsNotesLoading(true);
     Promise.all([notesApi.getNotes(), workspacesApi.getWorkspaces()]).then(([loadedNotes, loadedWorkspaces]) => {
       if (!active) return;
-      loadedNotes.forEach((note) => noteServerVersions.current.set(note.id, note.updatedAt));
+      loadedNotes.forEach((note) => {
+        noteServerVersions.current.set(note.id, note.updatedAt);
+        lastSavedSnapshots.current.set(note.id, serializeNoteSnapshot(note));
+      });
       setNotes(loadedNotes);
       setWorkspaces(loadedWorkspaces);
       const savedWorkspaceId = getInitialWorkspace();
@@ -311,7 +346,11 @@ export const App: React.FC = () => {
           || noteSaveTimers.current.has(noteId)
           || conflictedNoteIds.current.has(noteId)
         ) return;
-        if (latestVersion === noteServerVersions.current.get(noteId)) {
+        const knownVersion = noteServerVersions.current.get(noteId);
+        if (isSameMicrosecondVersion(latestVersion, knownVersion)) {
+          if (latestVersion !== knownVersion) {
+            noteServerVersions.current.set(noteId, latestVersion);
+          }
           noteSyncErrorNotified.current = false;
           return;
         }
@@ -325,11 +364,12 @@ export const App: React.FC = () => {
         ) return;
 
         noteServerVersions.current.set(noteId, latest.updatedAt);
+        lastSavedSnapshots.current.set(noteId, serializeNoteSnapshot(latest));
         setNotes((current) => current.map((note) =>
-          note.id === latest.id && note.updatedAt !== latest.updatedAt ? latest : note
+          note.id === latest.id && !isSameMicrosecondVersion(note.updatedAt, latest.updatedAt) ? latest : note
         ));
         setActiveNote((current) =>
-          current?.id === latest.id && current.updatedAt !== latest.updatedAt ? latest : current
+          current?.id === latest.id && !isSameMicrosecondVersion(current.updatedAt, latest.updatedAt) ? latest : current
         );
         noteSyncErrorNotified.current = false;
       } catch {
@@ -393,6 +433,8 @@ export const App: React.FC = () => {
       await authApi.logout();
       webSocketService.disconnect();
       noteServerVersions.current.clear();
+      latestNoteDrafts.current.clear();
+      lastSavedSnapshots.current.clear();
       conflictedNoteIds.current.clear();
       noteSaveTimers.current.forEach((timer) => window.clearTimeout(timer));
       noteSaveTimers.current.clear();
@@ -447,6 +489,7 @@ export const App: React.FC = () => {
       setActiveChannelId(channel.id);
       setActiveStage('NOTE');
       noteServerVersions.current.set(newNote.id, newNote.updatedAt);
+      lastSavedSnapshots.current.set(newNote.id, serializeNoteSnapshot(newNote));
       showToast('Note created.');
     } catch {
       showToast('The note could not be created. Check the API Gateway connection.');
@@ -455,6 +498,7 @@ export const App: React.FC = () => {
 
   const handleUpdateNote = (updated: Note) => {
     if (conflictedNoteIds.current.has(updated.id)) return;
+    latestNoteDrafts.current.set(updated.id, updated);
     setNotes((current) => current.map((note) => note.id === updated.id ? updated : note));
     setActiveNote((current) => current?.id === updated.id ? updated : current);
 
@@ -466,12 +510,15 @@ export const App: React.FC = () => {
       noteSaveTimers.current.delete(updated.id);
       const previousSave = noteSaveQueues.current.get(updated.id) || Promise.resolve();
       const nextSave = previousSave.then(async () => {
-        if (conflictedNoteIds.current.has(updated.id)) return;
-        try {
-          const expectedUpdatedAt = noteServerVersions.current.get(updated.id) || updated.updatedAt;
-          const saved = await notesApi.updateNote(updated.id, { ...updated, updatedAt: expectedUpdatedAt });
+        if (conflictedNoteIds.current.has(updated.id) || noteSaveTimers.current.has(updated.id)) return;
+        const draftToSave = latestNoteDrafts.current.get(updated.id) || updated;
+        const versionToSave = noteUpdateVersions.current.get(updated.id) || version;
+        const expectedUpdatedAt = noteServerVersions.current.get(updated.id) || draftToSave.updatedAt;
+
+        const applySavedMetadata = (saved: Note, savedDraft: Note, savedVersion: number) => {
           noteServerVersions.current.set(saved.id, saved.updatedAt);
-          if (noteUpdateVersions.current.get(updated.id) === version) {
+          lastSavedSnapshots.current.set(saved.id, serializeNoteSnapshot(savedDraft));
+          if (noteUpdateVersions.current.get(updated.id) === savedVersion) {
             const mergeSavedMetadata = (note: Note): Note => ({
               ...note,
               updatedAt: saved.updatedAt,
@@ -484,15 +531,39 @@ export const App: React.FC = () => {
             setNotes((current) => current.map((note) => note.id === saved.id ? { ...note, updatedAt: saved.updatedAt } : note));
             setActiveNote((current) => current?.id === saved.id ? { ...current, updatedAt: saved.updatedAt } : current);
           }
+        };
+
+        try {
+          const saved = await notesApi.updateNote(updated.id, { ...draftToSave, updatedAt: expectedUpdatedAt });
+          applySavedMetadata(saved, draftToSave, versionToSave);
         } catch (error) {
           if (axios.isAxiosError(error) && error.response?.status === 409) {
-            conflictedNoteIds.current.add(updated.id);
-            const queuedTimer = noteSaveTimers.current.get(updated.id);
-            if (queuedTimer !== undefined) window.clearTimeout(queuedTimer);
-            noteSaveTimers.current.delete(updated.id);
             try {
               const latest = await notesApi.getNoteById(updated.id);
+              const lastSnapshot = lastSavedSnapshots.current.get(updated.id);
+              const isOwnPreviousState =
+                (lastSnapshot !== undefined && serializeNoteSnapshot(latest) === lastSnapshot)
+                || isSameMicrosecondVersion(latest.updatedAt, expectedUpdatedAt);
+
+              if (isOwnPreviousState) {
+                noteServerVersions.current.set(latest.id, latest.updatedAt);
+                const retryDraft = latestNoteDrafts.current.get(updated.id) || draftToSave;
+                const retryVersion = noteUpdateVersions.current.get(updated.id) || versionToSave;
+                const retried = await notesApi.updateNote(updated.id, {
+                  ...retryDraft,
+                  updatedAt: latest.updatedAt,
+                });
+                applySavedMetadata(retried, retryDraft, retryVersion);
+                return;
+              }
+
+              conflictedNoteIds.current.add(updated.id);
+              const queuedTimer = noteSaveTimers.current.get(updated.id);
+              if (queuedTimer !== undefined) window.clearTimeout(queuedTimer);
+              noteSaveTimers.current.delete(updated.id);
+              latestNoteDrafts.current.delete(updated.id);
               noteServerVersions.current.set(latest.id, latest.updatedAt);
+              lastSavedSnapshots.current.set(latest.id, serializeNoteSnapshot(latest));
               setNotes((current) => current.map((note) => note.id === latest.id ? latest : note));
               setActiveNote((current) => current?.id === latest.id ? latest : current);
               showToast('A collaborator changed this note. Latest version loaded; reapply your edit.');
@@ -539,6 +610,8 @@ export const App: React.FC = () => {
     setActiveChannelId(nextChannel?.id || '');
     setActiveStage(nextChannel?.type === 'TEXT' ? 'CHAT' : 'NOTE');
     noteServerVersions.current.delete(noteId);
+    latestNoteDrafts.current.delete(noteId);
+    lastSavedSnapshots.current.delete(noteId);
     conflictedNoteIds.current.delete(noteId);
     const timer = noteSaveTimers.current.get(noteId);
     if (timer !== undefined) window.clearTimeout(timer);
